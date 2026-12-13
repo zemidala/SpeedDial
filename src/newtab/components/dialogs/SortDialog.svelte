@@ -3,6 +3,7 @@
   import {t} from '../../../lib/i18n/index.svelte';
   import {SORT_ORDERS, type SortOrder, TYPE_ORDERS, type TypeOrder} from '../../../lib/settings/schema';
   import type {FolderRef} from '../../../lib/ui.svelte';
+  import Dropdown from '../ui/Dropdown.svelte';
   import Modal from '../ui/Modal.svelte';
 
   // Permanently sorts the folder's contents in the browser
@@ -34,18 +35,20 @@
 <Modal title={t.sort.title(folder.title)} {onclose}>
   <form id={formId} class="sort-form" {onsubmit}>
     <label class="sort-form__label" for="{formId}-order">{t.sort.order}</label>
-    <select id="{formId}-order" class="input" bind:value={order}>
-      {#each orders as value (value)}
-        <option {value}>{t.sort.orders[value]}</option>
-      {/each}
-    </select>
+    <Dropdown
+      id="{formId}-order"
+      value={order}
+      options={orders.map((value) => ({value, label: t.sort.orders[value]}))}
+      onchange={(value) => (order = value as typeof order)}
+    />
 
     <label class="sort-form__label" for="{formId}-type">{t.sort.types}</label>
-    <select id="{formId}-type" class="input" bind:value={typeOrder}>
-      {#each TYPE_ORDERS as value (value)}
-        <option {value}>{t.sort.typeOrders[value]}</option>
-      {/each}
-    </select>
+    <Dropdown
+      id="{formId}-type"
+      value={typeOrder}
+      options={TYPE_ORDERS.map((value) => ({value, label: t.sort.typeOrders[value]}))}
+      onchange={(value) => (typeOrder = value as typeof typeOrder)}
+    />
 
     <p class="sort-form__hint">{t.sort.hint}</p>
     {#if error}
@@ -63,11 +66,11 @@
   .sort-form {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
   }
 
   .sort-form__label {
-    margin-top: 6px;
+    margin-top: 12px;
     color: var(--text-muted);
     font-size: 0.875rem;
   }
@@ -81,7 +84,7 @@
 
   .sort-form__error {
     margin: 0;
-    color: var(--danger);
+    color: var(--danger-ink);
     font-size: 0.8125rem;
   }
 </style>

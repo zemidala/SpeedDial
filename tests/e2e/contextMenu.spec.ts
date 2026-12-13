@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {expect, getChildren, keepWholeImage, makePng, seed, test, tile} from './fixtures';
+import {expect, getChildren, keepWholeImage, makePng, seed, test, tile, choose} from './fixtures';
 
 test.beforeEach(async ({context, newtab}) => {
   await context.route('https://*.example/**', (route) => route.fulfill({body: '<title>Страница</title>'}));
@@ -177,8 +177,8 @@ test('sorting a folder changes the order in the browser', async ({newtab}) => {
   await openPageMenu(newtab);
   await newtab.getByRole('menuitem', {name: 'Сортировать…'}).click();
   const dialog = newtab.getByRole('dialog', {name: /^Сортировать «/});
-  await dialog.getByLabel('Порядок').selectOption('title');
-  await dialog.getByLabel('Папки и закладки').selectOption('foldersFirst');
+  await choose(dialog.getByLabel('Порядок'), 'title');
+  await choose(dialog.getByLabel('Папки и закладки'), 'foldersFirst');
   await dialog.getByRole('button', {name: 'Сортировать'}).click();
 
   await expect.poll(() => titles(newtab)).toEqual(['Папка', 'Альфа', 'Бета']);

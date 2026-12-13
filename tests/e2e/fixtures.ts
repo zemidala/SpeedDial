@@ -3,7 +3,7 @@ import {createServer} from 'node:http';
 import type {AddressInfo} from 'node:net';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
-import {type BrowserContext, chromium, type Page, test as base} from '@playwright/test';
+import {type BrowserContext, chromium, type Locator, type Page, test as base} from '@playwright/test';
 
 export const EXTENSION_PATH = resolve(import.meta.dirname, '../../dist');
 
@@ -64,6 +64,7 @@ interface Fixtures {
 
 // Each test gets a clean Chromium profile with the extension loaded from dist/
 export const test = base.extend<Fixtures, WorkerFixtures>({
+  // eslint-disable-next-line no-empty-pattern
   pageServer: [async ({}, use) => {
     const server = createServer((request, response) => {
       const background = new URL(request.url ?? '/', 'http://127.0.0.1').searchParams.get('bg') ?? '00a0e0';
@@ -122,6 +123,23 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
 });
 
 export const {expect} = test;
+
+/** Picks an option of one of our dropdowns by its value or its visible name */
+export async function choose(field: Locator, option: string): Promise<void> {
+  await field.click();
+  const list = field.page().getByRole('listbox');
+  await list.locator(`[role="option"][data-value="${option}"]`)
+    .or(list.getByRole('option', {name: option, exact: true}))
+    .first()
+    .click();
+}
+
+export async function pickColor(field: Locator, hex: string): Promise<void> {
+  await field.click();
+  const code = field.page().locator('.color-picker:popover-open').getByLabel('Код цвета');
+  await code.fill(hex);
+  await code.press('Enter');
+}
 
 /** Creates bookmarks via the API; by default — in the bookmarks bar */
 export async function seed(page: Page, items: SeedItem[], parentId = '1'): Promise<void> {

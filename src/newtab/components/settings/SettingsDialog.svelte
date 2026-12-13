@@ -1,6 +1,7 @@
 <script lang="ts">
   import {t} from '../../../lib/i18n/index.svelte';
   import {onDestroy} from 'svelte';
+  import {MediaQuery} from 'svelte/reactivity';
   import {settingsChanges, TAB_SETTINGS} from '../../../lib/settings/changes.svelte';
   import type {SettingsTab} from '../../../lib/ui.svelte';
   import Icon, {type IconName} from '../ui/Icon.svelte';
@@ -18,6 +19,7 @@
   settingsChanges.start();
   onDestroy(() => settingsChanges.stop());
   const unchanged = () => !settingsChanges.any;
+  const iconsOnly = new MediaQuery('(max-width: 560px)');
 
   const TABS = [
     {id: 'view', icon: 'palette'},
@@ -66,6 +68,7 @@
           aria-selected={active}
           aria-controls="{baseId}-panel"
           tabindex={active ? 0 : -1}
+          title={iconsOnly.current ? t.settings.tabs[tab.id] : undefined}
           onclick={() => (activeTab = tab.id)}
         >
           <Icon name={tab.icon} size={16}/>

@@ -92,14 +92,14 @@
 
   <SettingsGroup title={t.support.title}>
     <SettingRow label="Boosty" hint={t.support.hint}>
-      <a class="button button--primary" href={SUPPORT_URL} target="_blank" rel="noopener">♥ {t.support.button}</a>
+      <a class="button button--primary" href={SUPPORT_URL} target="_blank" rel="noopener">{t.support.button}</a>
     </SettingRow>
   </SettingsGroup>
 {/if}
 
 <style>
   .about__updates {
-    padding: 10px 0;
+    padding: 12px 0;
   }
 
   .about__changes {
@@ -132,6 +132,7 @@
 
   .about__value {
     overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
     user-select: text;
   }
 

@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {expect, openSettings, seed, test, tile} from './fixtures';
+import {expect, openSettings, seed, test, tile, choose, pickColor} from './fixtures';
 
 test.beforeEach(async ({newtab}) => {
   // Exact theme colours are checked without light theme softening; the softening itself has its own test
@@ -80,7 +80,7 @@ test('theme previews show the variant for the current mode', async ({newtab}) =>
   await expect(catppuccinBar).toHaveCSS('background-color', 'rgb(49, 50, 68)'); // Mocha
 
   // An explicitly chosen mode is respected too
-  await dialog.getByLabel('Светлая или тёмная').selectOption('light');
+  await choose(dialog.getByLabel('Светлая или тёмная'), 'light');
   await expect(catppuccinBar).toHaveCSS('background-color', 'rgb(239, 241, 245)');
 });
 
@@ -91,8 +91,8 @@ test('custom colours: accent and background tint readable in both modes', async 
   await dialog.getByRole('radio', {name: 'Свои цвета'}).click();
 
   // A bright yellow accent is unreadable on a light background — the palette darkens it for links and buttons
-  await dialog.getByLabel('Акцент').fill('#ffd700');
-  await dialog.getByLabel('Оттенок фона').fill('#2e8b57');
+  await pickColor(dialog.getByRole('button', {name: 'Акцент'}), '#ffd700');
+  await pickColor(dialog.getByRole('button', {name: 'Оттенок фона'}), '#2e8b57');
   await dialog.getByRole('button', {name: 'Готово'}).click();
 
   const contrast = () => newtab.evaluate(() => {

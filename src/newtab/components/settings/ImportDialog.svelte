@@ -7,6 +7,7 @@
   import {type FolderOption, flattenFolders} from '../../../lib/folders';
   import {t} from '../../../lib/i18n/index.svelte';
   import {showNotice} from '../../../lib/notice.svelte';
+  import Dropdown from '../ui/Dropdown.svelte';
   import Modal from '../ui/Modal.svelte';
 
   // Importing a browser's bookmarks file. Merging (the default): the bar into the bar, same-named folders merge,
@@ -91,14 +92,14 @@
   <form id={formId} class="import-form" {onsubmit}>
     <div class="import-form__modes" role="radiogroup" aria-label={t.importHtml.modes}>
       <label class="import-form__mode">
-        <input type="radio" name="{formId}-mode" value="merge" bind:group={mode}>
+        <input class="check" type="radio" name="{formId}-mode" value="merge" bind:group={mode}>
         <span>
           <span class="import-form__mode-label">{t.importHtml.merge}</span>
           <span class="import-form__muted">{t.importHtml.mergeHint}</span>
         </span>
       </label>
       <label class="import-form__mode">
-        <input type="radio" name="{formId}-mode" value="separate" bind:group={mode}>
+        <input class="check" type="radio" name="{formId}-mode" value="separate" bind:group={mode}>
         <span>
           <span class="import-form__mode-label">{t.importHtml.separate}</span>
           <span class="import-form__muted">{t.importHtml.separateHint}</span>
@@ -135,14 +136,15 @@
       </p>
 
       <label class="import-form__label" for="{formId}-parent">{t.importHtml.parent}</label>
-      <select id="{formId}-parent" class="input" bind:value={parentId}>
-        {#each folders as folder (folder.id)}
-          <option value={folder.id}>{'\u00a0\u00a0\u00a0'.repeat(folder.depth)}{folder.title}</option>
-        {/each}
-      </select>
+      <Dropdown
+        id="{formId}-parent"
+        value={parentId}
+        options={folders.map((folder) => ({value: folder.id, label: folder.title, depth: folder.depth}))}
+        onchange={(value) => (parentId = value)}
+      />
 
       <label class="import-form__check">
-        <input type="checkbox" bind:checked={intoNewFolder}>
+        <input class="check" type="checkbox" bind:checked={intoNewFolder}>
         {t.importHtml.intoNewFolder}
       </label>
       {#if intoNewFolder}
@@ -150,7 +152,7 @@
       {/if}
 
       <label class="import-form__check">
-        <input type="checkbox" bind:checked={skipDuplicates}>
+        <input class="check" type="checkbox" bind:checked={skipDuplicates}>
         {t.importHtml.skipDuplicates}
       </label>
 
@@ -184,20 +186,19 @@
   .import-form__modes {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     margin-bottom: 8px;
   }
 
   .import-form__mode {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
+    gap: 8px;
     cursor: pointer;
   }
 
   .import-form__mode input {
-    margin-top: 3px;
-    accent-color: var(--accent);
+    margin-top: 1px;
   }
 
   .import-form__mode-label {
@@ -229,13 +230,9 @@
     cursor: pointer;
   }
 
-  .import-form__check input {
-    accent-color: var(--accent);
-  }
-
   .import-form__error {
     margin: 0;
-    color: var(--danger);
+    color: var(--danger-ink);
     font-size: 0.8125rem;
   }
 </style>

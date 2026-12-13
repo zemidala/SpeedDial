@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import type {BrowserContext, Page} from '@playwright/test';
-import {expect, getChildren, openSettings, seed, test, tile} from './fixtures';
+import {expect, getChildren, openSettings, seed, test, tile, choose} from './fixtures';
 
 // Access to the backup server is part of access to all sites — grant it up front
 test.use({hostAccess: true});
@@ -52,7 +52,7 @@ async function fakeWebDav(context: BrowserContext) {
 
 async function connect(page: Page, password = 'секрет') {
   const dialog = await openSettings(page, 'Копии');
-  await dialog.getByLabel('Сервис').selectOption('other');
+  await choose(dialog.getByLabel('Сервис'), 'other');
   await dialog.getByLabel('Адрес сервера').fill(SERVER);
   await dialog.getByLabel('Логин').fill('user');
   await dialog.getByLabel('Пароль').fill(password);
@@ -88,7 +88,7 @@ test('connecting, cloud backup and full restore with undo', async ({context, new
 
   // Change bookmarks and settings — and restore the backup fully
   await dialog.getByRole('tab', {name: 'Вид'}).click();
-  await dialog.getByLabel('Количество колонок').selectOption('3');
+  await choose(dialog.getByLabel('Количество колонок'), '3');
   await dialog.getByRole('tab', {name: 'Копии'}).click();
   await newtab.evaluate(async () => {
     const [alpha] = await chrome.bookmarks.search({title: 'Альфа'});
@@ -177,7 +177,9 @@ for (const installType of ['development', 'normal']) {
     await newtab.reload();
     const dialog = await openSettings(newtab, 'Копии');
     const service = dialog.getByLabel('Сервис');
-    await expect(service.locator('option')).toHaveText([
+    await service.click();
+    const list = newtab.getByRole('listbox');
+    await expect(list.getByRole('option')).toHaveText([
       'Яндекс.Диск',
       'Google Диск — в разработке',
       'Dropbox — в разработке',
@@ -186,12 +188,13 @@ for (const installType of ['development', 'normal']) {
       'Другой WebDAV',
     ]);
     for (const label of ['Google Диск — в разработке', 'Dropbox — в разработке', 'OneDrive — в разработке']) {
-      await expect(service.locator('option', {hasText: label})).toBeDisabled();
+      await expect(list.getByRole('option', {name: label})).toHaveAttribute('aria-disabled', 'true');
     }
+    await newtab.keyboard.press('Escape');
     await expect(dialog.getByText(/Google Диск, Dropbox и OneDrive в разработке/)).toBeVisible();
 
     // WebDAV works as before
-    await expect(service).toHaveValue('yandex');
+    await expect(service).toHaveAttribute('data-value', 'yandex');
     await expect(dialog.getByLabel('Адрес сервера')).toHaveValue('https://webdav.yandex.ru');
   });
 }

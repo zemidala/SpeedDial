@@ -223,7 +223,7 @@
   .bookmark-form {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
   }
 
   .bookmark-form__label {
@@ -233,11 +233,11 @@
 
   .bookmark-form__field,
   .bookmark-form__row {
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
 
   .bookmark-form__description {
-    min-height: 64px;
+    min-height: 72px;
     resize: vertical;
     line-height: 1.4;
   }
@@ -251,7 +251,7 @@
     display: inline-flex;
     flex-shrink: 0;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     white-space: nowrap;
   }
 
@@ -278,7 +278,7 @@
 
   .bookmark-form__error {
     margin: 0;
-    color: var(--danger);
+    color: var(--danger-ink);
     font-size: 0.8125rem;
   }
 </style>

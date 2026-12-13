@@ -173,7 +173,7 @@ class BookmarksStore {
 
   #scheduleReload = (): void => {
     clearTimeout(this.#reloadTimer);
-    this.#reloadTimer = setTimeout(() => this.#load(this.folderId), RELOAD_DELAY);
+    this.#reloadTimer = setTimeout(() => this.#load(folderFromHash() ?? this.folderId), RELOAD_DELAY);
   };
 
   /** Recently closed tabs change whenever a tab is closed; the API exists only once the permission is granted */

@@ -7,6 +7,7 @@
   import {t} from '../../../lib/i18n/index.svelte';
   import {showNotice} from '../../../lib/notice.svelte';
   import {selection} from '../../../lib/selection.svelte';
+  import Dropdown from '../ui/Dropdown.svelte';
   import Modal from '../ui/Modal.svelte';
 
   // Moving the selected bookmarks and folders to another folder
@@ -65,11 +66,12 @@
 <Modal title={t.selection.moveTitle(nodes.length)} {onclose}>
   <form id={formId} class="move-form" {onsubmit}>
     <label class="move-form__label" for="{formId}-folder">{t.selection.folder}</label>
-    <select id="{formId}-folder" class="input" bind:value={folderId}>
-      {#each folders as folder (folder.id)}
-        <option value={folder.id}>{'\u00a0\u00a0\u00a0'.repeat(folder.depth)}{folder.title}</option>
-      {/each}
-    </select>
+    <Dropdown
+      id="{formId}-folder"
+      value={folderId}
+      options={folders.map((folder) => ({value: folder.id, label: folder.title, depth: folder.depth}))}
+      onchange={(value) => (folderId = value)}
+    />
     {#if error}
       <p class="move-form__error" role="alert">{error}</p>
     {/if}
@@ -87,7 +89,7 @@
   .move-form {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
   }
 
   .move-form__label {
@@ -97,7 +99,7 @@
 
   .move-form__error {
     margin: 0;
-    color: var(--danger);
+    color: var(--danger-ink);
     font-size: 0.8125rem;
   }
 </style>

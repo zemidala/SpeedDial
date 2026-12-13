@@ -18,6 +18,7 @@
   import {isWebUrl} from '../../../lib/url';
   import SiteIcon from '../grid/SiteIcon.svelte';
   import Modal from '../ui/Modal.svelte';
+  import ProgressBar from '../ui/ProgressBar.svelte';
 
   // Checks web bookmarks — all of them, one folder with subfolders or one bookmark: does the site answer and is
   // the page still there. Found ones can be deleted, or marked — the tile then shows a "doesn't work" placeholder
@@ -227,7 +228,7 @@
         {/if}
       </p>
       {#if phase === 'running'}
-        <progress max={entries.length} value={single || rechecking > 0 ? undefined : checked}></progress>
+        <ProgressBar class="link-check__bar" max={entries.length} value={single || rechecking > 0 ? undefined : checked}/>
       {/if}
     </div>
 
@@ -236,6 +237,7 @@
         {#each problems as {entry, check} (entry.id)}
           <li class="link-check__item">
             <input
+              class="check"
               type="checkbox"
               aria-label={t.linkCheck.select(entry.title || entry.url)}
               checked={selected.has(entry.id)}
@@ -290,10 +292,8 @@
     line-height: 1.45;
   }
 
-  .link-check__progress progress {
-    width: 100%;
+  .link-check__progress :global(.link-check__bar) {
     margin-bottom: 12px;
-    accent-color: var(--accent);
   }
 
   .link-check__list {
@@ -306,13 +306,9 @@
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr) auto minmax(0, auto);
     align-items: center;
-    gap: 10px;
-    padding: 6px 0;
+    gap: 12px;
+    padding: 8px 0;
     border-top: 1px solid var(--border);
-  }
-
-  .link-check__item input {
-    accent-color: var(--accent);
   }
 
   .link-check__name {
@@ -340,7 +336,7 @@
 
   .link-check__reason--notFound,
   .link-check__reason--unreachable {
-    color: var(--danger);
+    color: var(--danger-ink);
   }
 
   .link-check__reason--serverError {
@@ -350,11 +346,11 @@
   .link-check__folder {
     overflow: hidden;
     max-width: 220px;
-    padding: 2px 8px;
+    padding: 1px 8px;
     border: 0;
     border-radius: 10px;
     background: var(--surface-hover);
-    color: var(--text-muted);
+    color: var(--text);
     font-size: 0.75rem;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -362,7 +358,7 @@
   }
 
   .link-check__folder:hover {
-    color: var(--accent);
+    color: var(--accent-ink);
   }
 
   .link-check__hint {
@@ -373,13 +369,14 @@
 
   .link-check__error {
     margin: 12px 0 0;
-    color: var(--danger);
+    color: var(--danger-ink);
     font-size: 0.8125rem;
   }
 
   @media (max-width: 640px) {
     .link-check__item {
       grid-template-columns: auto auto minmax(0, 1fr);
+      row-gap: 4px;
     }
 
     .link-check__reason,

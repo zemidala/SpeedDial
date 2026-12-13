@@ -1,4 +1,4 @@
-import {expect, getChildren, keepWholeImage, makePng, openSettings, seed, test, tile} from './fixtures';
+import {expect, getChildren, keepWholeImage, makePng, openSettings, seed, test, tile, choose} from './fixtures';
 
 test.beforeEach(async ({newtab}) => {
   await seed(newtab, [
@@ -187,8 +187,8 @@ test('settings apply immediately and are saved', async ({newtab}) => {
   const columnCount = () => grid.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
 
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Количество колонок').selectOption('3');
-  await dialog.getByLabel('Шрифт', {exact: true}).selectOption('Georgia');
+  await choose(dialog.getByLabel('Количество колонок'), '3');
+  await choose(dialog.getByLabel('Шрифт', {exact: true}), 'Georgia');
 
   expect(await columnCount()).toBe(3);
   await expect(grid).toHaveCSS('font-family', /^"?Georgia/);
@@ -365,11 +365,11 @@ test('subfolders in a folder\'s preview: four looks; a subfolder\'s own picture 
 
   const dialog = await openSettings(newtab, 'Общие');
   const style = dialog.getByLabel('Вложенные папки в превью');
-  await style.selectOption('letter');
+  await choose(style, 'letter');
   await expect(cell.locator('.preview-cell__letter')).toHaveText('П');
-  await style.selectOption('contents');
+  await choose(style, 'contents');
   await expect(cell.locator('.site-icon')).toHaveCount(2);
-  await style.selectOption('filled');
+  await choose(style, 'filled');
   await expect(cell).toHaveClass(/preview-cell--filled/);
   await dialog.getByRole('button', {name: 'Готово'}).click();
 

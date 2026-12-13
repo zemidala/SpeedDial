@@ -19,9 +19,17 @@ export const en = {
     settings: 'Settings',
     undo: 'Undo',
     loading: 'Loading…',
+    find: 'Find',
+    nothingFound: 'Nothing found',
     newTab: 'New Tab',
     kilobytes: (value: number) => `${value} KB`,
     megabytes: (value: string) => `${value} MB`,
+  },
+
+  colorPicker: {
+    area: 'Saturation and brightness',
+    hue: 'Hue',
+    code: 'Colour code',
   },
 
   notice: {

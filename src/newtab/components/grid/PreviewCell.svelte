@@ -157,7 +157,7 @@
   }
 
   .preview-cell--broken {
-    color: var(--danger);
+    color: var(--danger-ink);
   }
 
   .preview-cell :global(.preview-cell__broken) {

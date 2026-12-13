@@ -20,6 +20,7 @@ export interface ThemePalette {
   accentText: string;
   danger: string;
   dangerText: string;
+  dangerInk?: string;
   /** Bookmark tile and folder tile */
   tile: string;
   folder: string;
@@ -53,6 +54,7 @@ const CSS_VARIABLES: Record<keyof ThemePalette, string> = {
   accentText: '--accent-text',
   danger: '--danger',
   dangerText: '--danger-text',
+  dangerInk: '--danger-ink',
   tile: '--tile-bg',
   folder: '--folder-bg',
   cell: '--cell-bg',
@@ -69,7 +71,7 @@ const CSS_VARIABLES: Record<keyof ThemePalette, string> = {
  */
 export function paletteCss(preset: Pick<ThemePreset, 'light' | 'dark'>): string {
   const lines = (Object.keys(CSS_VARIABLES) as Array<keyof ThemePalette>)
-    .map((key) => `  ${CSS_VARIABLES[key]}: light-dark(${preset.light[key]}, ${preset.dark[key]});`);
+    .map((key) => `  ${CSS_VARIABLES[key]}: light-dark(${preset.light[key] ?? preset.light.danger}, ${preset.dark[key] ?? preset.dark.danger});`);
   return `:root:root {\n${lines.join('\n')}\n}`;
 }
 
@@ -132,7 +134,12 @@ export function readablePalette(palette: ThemePalette, dark: boolean): ThemePale
     TEXT_LC,
     dark ? '#ffffff' : '#000000',
   );
-  return {...palette, text, textMuted: ensureApca(palette.textMuted, panels, MUTED_LC, text)};
+  return {
+    ...palette,
+    text,
+    textMuted: ensureApca(palette.textMuted, panels, MUTED_LC, text),
+    dangerInk: ensureApca(palette.danger, [...panels, palette.surfaceHover], MUTED_LC, dark ? '#ffffff' : '#000000'),
+  };
 }
 
 /**

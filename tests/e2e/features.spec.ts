@@ -1,4 +1,4 @@
-import {dropAt, expect, getChildren, openSettings, seed, test, tile, waitForTileAnimations} from './fixtures';
+import {dropAt, expect, getChildren, openSettings, seed, test, tile, waitForTileAnimations, choose} from './fixtures';
 
 test.beforeEach(async ({newtab}) => {
   await seed(newtab, [
@@ -28,7 +28,7 @@ test('searching bookmarks and the web', async ({context, newtab}) => {
   // Enter — search in the chosen search engine
   await context.route('https://duckduckgo.com/**', (route) => route.fulfill({body: 'ok'}));
   const dialog = await openSettings(newtab, 'Общие');
-  await dialog.getByLabel('Поисковая система').selectOption('duckduckgo');
+  await choose(dialog.getByLabel('Поисковая система'), 'duckduckgo');
   await dialog.getByRole('button', {name: 'Готово'}).click();
   await search.fill('svelte runes');
   await search.press('Enter');
@@ -142,7 +142,7 @@ test.describe('search engine suggestions', () => {
 
   test('a custom search address has no suggestions', async ({newtab}) => {
     const dialog = await openSettings(newtab, 'Общие');
-    await dialog.getByLabel('Поисковая система').selectOption('custom');
+    await choose(dialog.getByLabel('Поисковая система'), 'custom');
     await expect(dialog.getByLabel('Подсказки поисковика')).toBeDisabled();
     await expect(dialog.getByText('Недоступно для своего адреса поиска')).toBeVisible();
   });
@@ -152,9 +152,9 @@ test('sorting disables dragging and doesn\'t change bookmarks', async ({newtab})
   expect(await titles(newtab)).toEqual(['Бета', 'Альфа', 'Папка']);
 
   const dialog = await openSettings(newtab, 'Общие');
-  await dialog.getByLabel('Сортировать').selectOption('title');
+  await choose(dialog.getByLabel('Сортировать'), 'title');
   await expect.poll(() => titles(newtab)).toEqual(['Альфа', 'Бета', 'Папка']);
-  await dialog.getByLabel('Папки и закладки').selectOption('foldersFirst');
+  await choose(dialog.getByLabel('Папки и закладки'), 'foldersFirst');
   await expect.poll(() => titles(newtab)).toEqual(['Папка', 'Альфа', 'Бета']);
 
   // The order in the browser itself is unchanged
@@ -329,7 +329,7 @@ test('Back and Add tiles, new bookmarks at the top', async ({newtab}) => {
 test('default folder and the last opened folder', async ({context, extensionId, newtab}) => {
   const folderId = await tile(newtab, 'Папка').getAttribute('data-bookmark-id');
   const dialog = await openSettings(newtab, 'Общие');
-  await dialog.getByLabel('Папка по умолчанию').selectOption(folderId!);
+  await choose(dialog.getByLabel('Папка по умолчанию'), folderId!);
   await dialog.getByRole('button', {name: 'Готово'}).click();
   await expect.poll(() => newtab.evaluate(async () => (await chrome.storage.local.get('localSettings')).localSettings))
     .toMatchObject({defaultFolderId: folderId});
@@ -353,7 +353,7 @@ test('default folder and the last opened folder', async ({context, extensionId, 
 
 test('choosing a folder in the search bar', async ({newtab}) => {
   const folderId = await tile(newtab, 'Папка').getAttribute('data-bookmark-id');
-  await newtab.getByRole('combobox', {name: 'Папка'}).selectOption(folderId!);
+  await choose(newtab.getByRole('combobox', {name: 'Папка'}), folderId!);
   await expect(tile(newtab, 'Гамма')).toBeVisible();
 });
 

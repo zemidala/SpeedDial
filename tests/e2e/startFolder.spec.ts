@@ -1,5 +1,5 @@
 import type {BrowserContext} from '@playwright/test';
-import {expect, openSettings, seed, test, tile} from './fixtures';
+import {expect, openSettings, seed, test, tile, choose} from './fixtures';
 
 /**
  * Makes the browser look different: the bookmarks bar with another id (like Chrome with account bookmarks),
@@ -57,7 +57,7 @@ test('with no folders at all, the user is asked to pick the start folder', async
   // The folder list in the header asks for a choice
   const folderSelect = newtab.getByRole('combobox', {name: 'Папка'});
   await expect(folderSelect).toHaveAttribute('aria-invalid', 'true');
-  await expect(folderSelect.locator('option:checked')).toHaveText('Выберите папку…');
+  await expect(folderSelect).toHaveText('Выберите папку…');
 
   // The notice leads to the start folder setting
   const notice = newtab.getByRole('status').filter({hasText: 'Папки закладок не найдены'});
@@ -69,7 +69,7 @@ test('with no folders at all, the user is asked to pick the start folder', async
 test('a start folder that\'s gone: the bar opens, and the setting asks for a new choice', async ({newtab}) => {
   const folder = await newtab.evaluate(() => chrome.bookmarks.create({parentId: '1', title: 'Temp'}));
   const settings = await openSettings(newtab, 'Общие');
-  await settings.getByLabel('Папка по умолчанию').selectOption(folder.id);
+  await choose(settings.getByLabel('Папка по умолчанию'), folder.id);
   await settings.getByRole('button', {name: 'Готово'}).click();
   await newtab.evaluate((id) => chrome.bookmarks.remove(id), folder.id);
   await newtab.reload();
@@ -78,7 +78,7 @@ test('a start folder that\'s gone: the bar opens, and the setting asks for a new
   const dialog = await openSettings(newtab, 'Общие');
   const field = dialog.getByLabel('Папка по умолчанию');
   await expect(field).toHaveAttribute('aria-invalid', 'true');
-  await expect(field.locator('option:checked')).toHaveText('Выберите папку…');
-  await field.selectOption({label: 'Главная'});
+  await expect(field).toHaveText('Выберите папку…');
+  await choose(field, 'Главная');
   await expect(field).not.toHaveAttribute('aria-invalid');
 });

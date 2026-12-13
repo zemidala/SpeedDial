@@ -1,4 +1,4 @@
-import {expect, openSettings, seed, test, tile} from './fixtures';
+import {expect, openSettings, seed, test, tile, choose, pickColor} from './fixtures';
 
 const LIGHT_SURFACE = 'rgb(255, 255, 255)';
 const DARK_SURFACE = 'rgb(44, 48, 57)'; // #2c3039
@@ -38,7 +38,7 @@ test('switching the theme with the button and in the settings', async ({newtab})
 
   // "System default" removes the explicit choice
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Светлая или тёмная').selectOption('auto');
+  await choose(dialog.getByLabel('Светлая или тёмная'), 'auto');
   await expect(newtab.locator('html')).not.toHaveAttribute('data-theme');
 });
 
@@ -75,9 +75,10 @@ test('custom tile colour with readable text in the dark theme', async ({newtab})
   await newtab.emulateMedia({colorScheme: 'dark'});
   const dialog = await openSettings(newtab);
 
-  const reset = dialog.getByRole('button', {name: 'Сбросить'}).first();
-  await expect(reset).toBeDisabled();
-  await dialog.getByLabel('Цвет плитки').fill('#ffffff');
+  const field = dialog.getByRole('button', {name: 'Цвет плитки'});
+  await expect(field).toContainText('по теме');
+  await pickColor(field, '#ffffff');
+  await expect(field).toContainText('#ffffff');
 
   // Tinting is off to check the pure colour
   await dialog.getByLabel('Подкрашивать плитку цветом иконки').uncheck();
@@ -85,8 +86,12 @@ test('custom tile colour with readable text in the dark theme', async ({newtab})
   await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(card).toHaveCSS('color', 'rgb(31, 35, 40)');
 
-  await reset.click();
+  await field.click();
+  const picker = newtab.getByRole('dialog', {name: 'Цвет плитки'});
+  await picker.getByRole('button', {name: 'Сбросить'}).click();
   await expect(card).toHaveCSS('background-color', 'rgb(44, 48, 57)');
+  await expect(picker.getByRole('button', {name: 'Сбросить'})).toBeDisabled();
+  await expect(field).toContainText('по теме');
 });
 
 test('name position: inside and outside, top and bottom', async ({newtab}) => {
@@ -189,12 +194,12 @@ test('contrast: system default, high, normal', async ({newtab}) => {
 
   // "Normal" — even with system high contrast
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Контрастность').selectOption('normal');
+  await choose(dialog.getByLabel('Контрастность'), 'normal');
   await expect(html).not.toHaveAttribute('data-contrast');
   await expect(cardBorder).toHaveCSS('border-top-width', '1px');
 
   await newtab.emulateMedia({contrast: 'no-preference'});
-  await dialog.getByLabel('Контрастность').selectOption('high');
+  await choose(dialog.getByLabel('Контрастность'), 'high');
   await expect(html).toHaveAttribute('data-contrast', 'high');
   // A folder gets an accent-coloured border, names are bold
   await expect(tile(newtab, 'Папка').locator('.tile__card')).toHaveCSS('border-top-color', 'rgb(0, 102, 204)');
@@ -212,17 +217,17 @@ test('fonts: text size, font sample, custom font, tile names', async ({newtab}) 
   const dialog = await openSettings(newtab);
 
   await expect(html).toHaveCSS('font-size', '16px');
-  await dialog.getByLabel('Размер шрифта').selectOption({label: 'Крупный'});
+  await choose(dialog.getByLabel('Размер шрифта'), 'Крупный');
   await expect(html).toHaveCSS('font-size', '18px');
   await expect(title).toHaveCSS('font-size', '14.625px'); // 0.8125rem at 18px
 
   // The sample text is set in the chosen font
-  await dialog.getByLabel('Шрифт', {exact: true}).selectOption('Georgia');
+  await choose(dialog.getByLabel('Шрифт', {exact: true}), 'Georgia');
   await expect(dialog.getByText('Съешь же ещё этих мягких французских булок, да выпей чаю'))
     .toHaveCSS('font-family', /Georgia/);
 
   // "Other…" — any name typed in
-  await dialog.getByLabel('Шрифт', {exact: true}).selectOption({label: 'Другой…'});
+  await choose(dialog.getByLabel('Шрифт', {exact: true}), 'Другой…');
   await dialog.getByLabel('Название шрифта').fill('Comic Sans MS');
   await expect(newtab.locator('body')).toHaveCSS('font-family', /^"?Comic Sans MS/);
 
@@ -240,9 +245,42 @@ test('fonts: text size, font sample, custom font, tile names', async ({newtab}) 
 
 test('page background: colour', async ({newtab}) => {
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Фон', {exact: true}).selectOption('color');
-  await dialog.getByLabel('Цвет фона').fill('#336699');
+  await choose(dialog.getByLabel('Фон', {exact: true}), 'color');
+  await pickColor(dialog.getByRole('button', {name: 'Цвет фона'}), '#336699');
   await expect(newtab.locator('body')).toHaveCSS('background-color', 'rgb(51, 102, 153)');
+});
+
+test('colour picker: swatches, hue and brightness from the keyboard, a wrong code is ignored', async ({newtab}) => {
+  const dialog = await openSettings(newtab);
+  await choose(dialog.getByLabel('Фон', {exact: true}), 'color');
+  const field = dialog.getByRole('button', {name: 'Цвет фона'});
+  const body = newtab.locator('body');
+  await field.click();
+  const picker = newtab.getByRole('dialog', {name: 'Цвет фона'});
+  const code = picker.getByLabel('Код цвета');
+
+  await picker.getByRole('button', {name: '#107c10'}).click();
+  await expect(body).toHaveCSS('background-color', 'rgb(16, 124, 16)');
+  await expect(picker.getByRole('button', {name: '#107c10'})).toHaveAttribute('aria-pressed', 'true');
+  await expect(code).toHaveValue('#107c10');
+
+  const hue = picker.getByRole('slider', {name: 'Оттенок'});
+  await hue.press('Home');
+  await expect(hue).toHaveAttribute('aria-valuenow', '0');
+  await expect(code).toHaveValue('#7c1010');
+
+  const area = picker.getByRole('slider', {name: 'Насыщенность и яркость'});
+  for (let step = 0; step < 10; step++) await area.press('Shift+ArrowDown');
+  await expect(code).toHaveValue('#000000');
+  await expect(body).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+
+  await code.fill('#12');
+  await expect(body).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await code.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(field).toBeFocused();
+  await expect(field).toContainText('#000000');
+  await expect(dialog).toBeVisible();
 });
 
 test('a folder tile without previews shows the folder icon', async ({newtab}) => {

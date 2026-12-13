@@ -32,14 +32,14 @@
 <Modal {title} {onclose}>
   <div class="restore-dialog" role="radiogroup" aria-label={t.backup.restoreModes}>
     <label class="restore-dialog__option">
-      <input type="radio" name="{baseId}-mode" value="merge" bind:group={mode}>
+      <input class="check" type="radio" name="{baseId}-mode" value="merge" bind:group={mode}>
       <span>
         <span class="restore-dialog__label">{t.backup.merge}</span>
         <span class="restore-dialog__hint">{t.backup.mergeHint}</span>
       </span>
     </label>
     <label class="restore-dialog__option">
-      <input type="radio" name="{baseId}-mode" value="replace" bind:group={mode}>
+      <input class="check" type="radio" name="{baseId}-mode" value="replace" bind:group={mode}>
       <span>
         <span class="restore-dialog__label">{t.backup.replace}</span>
         <span class="restore-dialog__hint">{t.backup.replaceHint}</span>
@@ -66,7 +66,7 @@
   .restore-dialog__option {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
+    gap: 8px;
     padding: 10px 12px;
     border: 1px solid var(--border);
     border-radius: var(--radius-small);
@@ -78,8 +78,7 @@
   }
 
   .restore-dialog__option input {
-    margin-top: 3px;
-    accent-color: var(--accent);
+    margin-top: 1px;
   }
 
   .restore-dialog__label {
@@ -96,7 +95,7 @@
 
   .restore-dialog__error {
     margin: 12px 0 0;
-    color: var(--danger);
+    color: var(--danger-ink);
     font-size: 0.8125rem;
   }
 </style>

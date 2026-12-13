@@ -74,8 +74,9 @@
   const showList = $derived(focused && open && items.length > 0);
 
   // A new list — nothing chosen in it yet
+  const itemsKey = $derived(items.map((item) => `${item.recent ? 1 : 0}${item.text}`).join('\n'));
   $effect(() => {
-    void items;
+    void itemsKey;
     active = -1;
   });
 
@@ -160,6 +161,7 @@
   }
 
   function onListHover(event: MouseEvent) {
+    if (event.movementX === 0 && event.movementY === 0) return;
     const index = optionAt(event);
     if (index >= 0) active = index;
   }

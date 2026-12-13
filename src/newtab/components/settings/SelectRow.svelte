@@ -7,6 +7,7 @@
 
 <script lang="ts">
   import type {SettingKey} from '../../../lib/settings/changes.svelte';
+  import Dropdown from '../ui/Dropdown.svelte';
   import SettingRow from './SettingRow.svelte';
 
   let {label, hint, value, options, placeholder, setting, onchange}: {
@@ -28,23 +29,6 @@
   {#snippet children(id)}
     <!-- The list is driven only by value: the previous choice is restored at once, the new one appears together
          with the state change (the handler may refuse, e.g. if a permission wasn't granted) -->
-    <select
-      {id}
-      class="input"
-      aria-invalid={missing || undefined}
-      value={missing ? '' : String(value)}
-      onchange={(event) => {
-        const next = event.currentTarget.value;
-        event.currentTarget.value = missing ? '' : String(value);
-        onchange(next);
-      }}
-    >
-      {#if missing}
-        <option value="" disabled>{placeholder}</option>
-      {/if}
-      {#each options as option (option.value)}
-        <option value={option.value}>{option.label}</option>
-      {/each}
-    </select>
+    <Dropdown {id} value={String(value)} {options} {placeholder} invalid={missing} {onchange}/>
   {/snippet}
 </SettingRow>

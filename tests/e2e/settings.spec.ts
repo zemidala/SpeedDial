@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import type {Page} from '@playwright/test';
-import {expect, grantPermissions, makePng, openSettings, seed, test, tile} from './fixtures';
+import {expect, grantPermissions, makePng, openSettings, seed, test, tile, choose} from './fixtures';
 
 test.beforeEach(async ({newtab}) => {
   await seed(newtab, [{title: 'Example', url: 'https://example.com/'}]);
@@ -55,19 +55,19 @@ test('About shows the version and build and copies the details', async ({newtab}
   expect(await newtab.evaluate(() => (window as unknown as {copied: string}).copied)).toMatch(new RegExp(`^SpeedDial ${version}\\nСборка: \\d+ \\(`));
 
   // Donation placeholder and the welcome page
-  await expect(dialog.getByRole('link', {name: '♥ Поддержать автора'})).toHaveAttribute('href', /^https:\/\/boosty\.to\//);
+  await expect(dialog.getByRole('link', {name: 'Поддержать автора'})).toHaveAttribute('href', /^https:\/\/boosty\.to\//);
   const welcome = newtab.context().waitForEvent('page');
   await dialog.getByRole('link', {name: 'Страница приветствия'}).click();
   const page = await welcome;
   await expect(page.getByRole('heading', {name: 'Спасибо за установку SpeedDial'})).toBeVisible();
-  await expect(page.getByRole('link', {name: '♥ Поддержать автора'})).toHaveAttribute('href', /^https:\/\/boosty\.to\//);
+  await expect(page.getByRole('link', {name: 'Поддержать автора'})).toHaveAttribute('href', /^https:\/\/boosty\.to\//);
   await page.getByRole('link', {name: 'Открыть SpeedDial'}).click();
   await expect(page).toHaveURL(/newtab\.html$/);
 });
 
 test('exporting and importing settings', async ({newtab}) => {
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Количество колонок').selectOption('4');
+  await choose(dialog.getByLabel('Количество колонок'), '4');
 
   await dialog.getByRole('tab', {name: 'Расширенные'}).click();
   const download = newtab.waitForEvent('download');
@@ -87,8 +87,8 @@ test('exporting and importing settings', async ({newtab}) => {
   await expect(dialog.getByRole('status')).toHaveText('Настройки импортированы');
 
   await dialog.getByRole('tab', {name: 'Вид'}).click();
-  await expect(dialog.getByLabel('Количество колонок')).toHaveValue('8');
-  await expect(dialog.getByLabel('Светлая или тёмная')).toHaveValue('auto'); // The invalid value was dropped
+  await expect(dialog.getByLabel('Количество колонок')).toHaveAttribute('data-value', '8');
+  await expect(dialog.getByLabel('Светлая или тёмная')).toHaveAttribute('data-value', 'auto'); // The invalid value was dropped
 
   // A foreign file
   await dialog.getByRole('tab', {name: 'Расширенные'}).click();
@@ -100,7 +100,7 @@ test('exporting and importing settings', async ({newtab}) => {
 
 test('resetting settings', async ({newtab}) => {
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Количество колонок').selectOption('2');
+  await choose(dialog.getByLabel('Количество колонок'), '2');
 
   await dialog.getByRole('tab', {name: 'Расширенные'}).click();
   await dialog.getByRole('button', {name: 'Сбросить'}).click();
@@ -108,14 +108,14 @@ test('resetting settings', async ({newtab}) => {
   await expect(dialog.getByRole('status')).toHaveText('Настройки сброшены');
 
   await dialog.getByRole('tab', {name: 'Вид'}).click();
-  await expect(dialog.getByLabel('Количество колонок')).toHaveValue('6');
+  await expect(dialog.getByLabel('Количество колонок')).toHaveAttribute('data-value', '6');
 });
 
 test('with sync off, settings stay on the device only', async ({newtab}) => {
   const dialog = await openSettings(newtab, 'Общие');
   await dialog.getByLabel('Включить синхронизацию').uncheck();
   await dialog.getByRole('tab', {name: 'Вид'}).click();
-  await dialog.getByLabel('Количество колонок').selectOption('5');
+  await choose(dialog.getByLabel('Количество колонок'), '5');
 
   await expect.poll(() => storedSettings(newtab, 'local')).toMatchObject({columns: 5});
   expect((await storedSettings(newtab, 'sync'))?.columns).not.toBe(5);
@@ -124,12 +124,12 @@ test('with sync off, settings stay on the device only', async ({newtab}) => {
   await newtab.evaluate(() => localStorage.clear());
   await newtab.reload();
   const reopened = await openSettings(newtab);
-  await expect(reopened.getByLabel('Количество колонок')).toHaveValue('5');
+  await expect(reopened.getByLabel('Количество колонок')).toHaveAttribute('data-value', '5');
 });
 
 test('deleting synced data', async ({newtab}) => {
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Количество колонок').selectOption('3');
+  await choose(dialog.getByLabel('Количество колонок'), '3');
   await expect.poll(() => storedSettings(newtab, 'sync')).toMatchObject({columns: 3});
 
   await dialog.getByRole('tab', {name: 'Расширенные'}).click();
@@ -173,10 +173,10 @@ test('a permission request error is visible on the page', async ({context, newta
 
 test('automatic thumbnails point out the missing site access', async ({newtab}) => {
   const dialog = await openSettings(newtab, 'Общие');
-  await expect(dialog.getByLabel('Автоматические миниатюры')).toHaveValue('missing');
+  await expect(dialog.getByLabel('Автоматические миниатюры')).toHaveAttribute('data-value', 'missing');
   await expect(dialog.getByText('Нужен доступ к сайтам')).toBeVisible();
 
-  await dialog.getByLabel('Автоматические миниатюры').selectOption('Выключены');
+  await choose(dialog.getByLabel('Автоматические миниатюры'), 'Выключены');
   await expect(dialog.getByText('Нужен доступ к сайтам')).toHaveCount(0);
 });
 
@@ -206,7 +206,7 @@ test('"Bing image of the day" background with caption and cache', async ({contex
   await newtab.reload();
 
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Фон', {exact: true}).selectOption('bing');
+  await choose(dialog.getByLabel('Фон', {exact: true}), 'bing');
   await dialog.getByRole('button', {name: 'Готово'}).click();
 
   await expect.poll(backgroundLayer(newtab, 'background-image')).toContain('url("https://www.bing.com/th?id=OHR.Test_1920x1080.jpg")');
@@ -226,7 +226,7 @@ const backgroundLayer = (page: Page, property: string) =>
 
 test('background image', async ({newtab}) => {
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Фон', {exact: true}).selectOption('image');
+  await choose(dialog.getByLabel('Фон', {exact: true}), 'image');
   const chooser = newtab.waitForEvent('filechooser');
   await dialog.getByRole('button', {name: 'Выбрать файл…'}).click();
   await (await chooser).setFiles({name: 'bg.png', mimeType: 'image/png', buffer: await makePng(newtab, 64, '#123456')});
@@ -251,7 +251,7 @@ test('background image from a link: checked before it\'s used', async ({context,
     ? route.fulfill({contentType: 'image/png', body: png})
     : route.fulfill({status: 404})));
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Фон', {exact: true}).selectOption('url');
+  await choose(dialog.getByLabel('Фон', {exact: true}), 'url');
   const field = dialog.getByLabel('Ссылка на картинку');
 
   // A link that doesn't lead to a picture is pointed out and not used
@@ -293,7 +293,7 @@ test('a click outside closes the settings if nothing was changed, and keeps them
   await expect(dialog).toHaveCount(0);
 
   dialog = await openSettings(newtab);
-  await dialog.getByLabel('Количество колонок').selectOption('3');
+  await choose(dialog.getByLabel('Количество колонок'), '3');
   await newtab.mouse.click(5, 5);
   await expect(dialog).toBeVisible();
   // Selecting text that ends outside the window doesn't close it either
@@ -307,7 +307,7 @@ test('changes since the settings opened are marked on their rows and tabs', asyn
   const changedMark = (tab: import('@playwright/test').Locator) => tab.locator('.settings-tabs__changed');
   await expect(changedMark(viewTab)).toHaveCount(0);
 
-  await dialog.getByLabel('Количество колонок').selectOption('3');
+  await choose(dialog.getByLabel('Количество колонок'), '3');
   const row = dialog.locator('.setting-row', {has: newtab.getByLabel('Количество колонок')});
   await expect(row).toHaveClass(/setting-row--changed/);
   await expect(changedMark(viewTab)).toHaveCount(1);
@@ -319,7 +319,7 @@ test('changes since the settings opened are marked on their rows and tabs', asyn
 
   // Put back as it was — nothing is marked any more
   await viewTab.click();
-  await dialog.getByLabel('Количество колонок').selectOption('6');
+  await choose(dialog.getByLabel('Количество колонок'), '6');
   await expect(changedMark(viewTab)).toHaveCount(0);
   await expect(row).not.toHaveClass(/setting-row--changed/);
 });

@@ -28,9 +28,17 @@ export const ru: Messages = {
     settings: 'Настройки',
     undo: 'Отменить',
     loading: 'Загрузка…',
+    find: 'Найти',
+    nothingFound: 'Ничего не найдено',
     newTab: 'Новая вкладка',
     kilobytes: (value: number) => `${value} КБ`,
     megabytes: (value: string) => `${value} МБ`,
+  },
+
+  colorPicker: {
+    area: 'Насыщенность и яркость',
+    hue: 'Оттенок',
+    code: 'Код цвета',
   },
 
   notice: {

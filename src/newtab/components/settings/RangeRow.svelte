@@ -19,6 +19,7 @@
       max={range.max}
       step={range.step}
       {value}
+      style:--fill="{((value - range.min) / (range.max - range.min)) * 100}%"
       oninput={(event) => settings.update({[key]: Number(event.currentTarget.value)})}
     >
     <output class="range-row__value" for={id}>{value}{unit}</output>
