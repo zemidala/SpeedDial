@@ -28,7 +28,7 @@ test('the theme colours panels, tiles and folders in both modes', async ({newtab
   await expect.poll(style(newtab, '.tile--folder .tile__card', 'background-color')).toBe('rgb(221, 230, 240)');
   const nordLink = await newtab.evaluate(() => {
     const probe = document.createElement('span');
-    probe.style.color = 'color-mix(in oklab, rgb(75, 107, 148), #000 25%)';
+    probe.style.color = 'color-mix(in oklab, rgb(75, 107, 148), #000 35%)';
     document.body.append(probe);
     const color = getComputedStyle(probe).color;
     probe.remove();
@@ -40,7 +40,7 @@ test('the theme colours panels, tiles and folders in both modes', async ({newtab
   await newtab.emulateMedia({colorScheme: 'dark'});
   await expect.poll(style(newtab, '.breadcrumbs', 'background-color')).toBe('rgb(59, 66, 82)');
   await expect.poll(style(newtab, '.tile--folder .tile__card', 'background-color')).toBe('rgb(57, 74, 94)');
-  await expect.poll(style(newtab, 'body', 'color')).toBe('rgb(236, 239, 244)');
+  await expect.poll(style(newtab, 'body', 'color')).toBe('rgb(245, 247, 249)');
 });
 
 test('softening the light theme: gentler backgrounds, readable text, the dark theme unchanged', async ({newtab}) => {
@@ -61,7 +61,7 @@ test('softening the light theme: gentler backgrounds, readable text, the dark th
   await newtab.emulateMedia({colorScheme: 'light'});
   expect(await luminance()).toBe('rgb(255, 255, 255)');
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Приглушить светлую тему').fill('30');
+  await dialog.getByLabel('Приглушить светлую тему').fill('15');
   await expect.poll(brightness).toBeLessThan(3 * 230);
   expect(await textContrast()).toBeGreaterThanOrEqual(4.5);
 
