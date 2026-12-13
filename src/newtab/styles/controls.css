@@ -25,22 +25,22 @@
 
 .button--primary {
   border-color: transparent;
-  background: var(--accent);
-  color: var(--accent-text);
+  background: var(--accent-fill);
+  color: var(--accent-fill-text);
 }
 
 .button--primary:hover {
-  background: var(--accent-hover);
+  background: var(--accent-fill-hover);
 }
 
 .button--danger {
   border-color: transparent;
-  background: var(--danger);
-  color: var(--danger-text);
+  background: var(--danger-fill);
+  color: var(--danger-fill-text);
 }
 
 .button--danger:hover {
-  background: color-mix(in oklab, var(--danger) 85%, var(--text));
+  background: var(--danger-fill-hover);
 }
 
 /* Round icon button in the top bar */

@@ -114,8 +114,8 @@
     left: 50%;
     padding: 0 4px;
     border-radius: 8px;
-    background: var(--accent);
-    color: var(--accent-text);
+    background: var(--accent-fill);
+    color: var(--accent-fill-text);
     font-size: 0.6875rem;
     font-variant-numeric: tabular-nums;
     font-weight: 600;

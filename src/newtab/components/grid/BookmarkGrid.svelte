@@ -371,8 +371,8 @@
 
   .bookmark-grid__cell--selected .bookmark-grid__check,
   .bookmark-grid__cell--selected .bookmark-grid__check:hover {
-    background: var(--accent);
-    color: var(--accent-text);
+    background: var(--accent-fill);
+    color: var(--accent-fill-text);
   }
 
   .bookmark-grid__cell--selected :global(.tile__card) {

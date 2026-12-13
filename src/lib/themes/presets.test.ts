@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {contrastRatio} from '../color';
+import {apcaContrast, contrastRatio, parseHex} from '../color';
 import {customPreset, dimLightPalette, paletteCss, type ThemePalette} from './palette';
 import {THEME_PRESETS} from './presets';
 
@@ -60,6 +60,36 @@ describe('custom colours', () => {
     const preset = customPreset(accent, tint);
     expect(contrastProblems(preset.light)).toEqual([]);
     expect(contrastProblems(preset.dark)).toEqual([]);
+  });
+});
+
+describe('filled controls in the dark theme (theme.css --accent-fill, --danger-fill)', () => {
+  // color-mix(in oklab, colour N%, #000): every OKLab coordinate scaled by N
+  const darken = (hex: string, keep: number): number[] => {
+    const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    const gamma = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
+    const [r, g, b] = parseHex(hex)!.map((value) => lin(value / 255));
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) * keep;
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) * keep;
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b) * keep;
+    return [
+      4.0767416621 * l ** 3 - 3.3077115913 * m ** 3 + 0.2309699292 * s ** 3,
+      -1.2684380046 * l ** 3 + 2.6097574011 * m ** 3 - 0.3413193965 * s ** 3,
+      -0.0041960863 * l ** 3 - 0.7034186147 * m ** 3 + 1.707614701 * s ** 3,
+    ].map((value) => Math.round(Math.min(1, Math.max(0, gamma(value))) * 255));
+  };
+  const lc = (background: number[]) => Math.abs(apcaContrast([255, 255, 255], background));
+  const accents = ['#ff0000', '#ffd700', '#00ff00', '#1e90ff', '#8a2be2', '#cccccc', '#111111', '#ff69b4'];
+  const palettes = [
+    ...THEME_PRESETS.map((preset) => [preset.name, preset.dark] as const),
+    ...accents.map((accent) => [`свой ${accent}`, customPreset(accent, '#3366ff').dark] as const),
+  ];
+
+  it.each(palettes)('%s — белый текст на заливке не ниже Lc 75', (_name, palette) => {
+    for (const colour of [palette.accent, palette.danger]) {
+      expect(lc(darken(colour, 0.6))).toBeGreaterThanOrEqual(75);
+      expect(lc(darken(colour, 0.55))).toBeGreaterThanOrEqual(75);
+    }
   });
 });
 

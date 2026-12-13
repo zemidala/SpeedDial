@@ -68,6 +68,20 @@
   );
 }
 
+/* Filled controls with text (main and danger buttons, badges). In the dark theme the accent is light, so dark text
+   on it stays below APCA Lc 75: the fill is a darker accent with white text instead (as in nfqws2-ui) */
+:root {
+  --accent-fill: light-dark(var(--accent), color-mix(in oklab, var(--accent) 60%, #000));
+  --accent-fill-hover: light-dark(var(--accent-hover), color-mix(in oklab, var(--accent) 55%, #000));
+  --accent-fill-text: light-dark(var(--accent-text), #fff);
+  --danger-fill: light-dark(var(--danger), color-mix(in oklab, var(--danger) 60%, #000));
+  --danger-fill-hover: light-dark(
+    color-mix(in oklab, var(--danger) 85%, var(--text)),
+    color-mix(in oklab, var(--danger) 55%, #000)
+  );
+  --danger-fill-text: light-dark(var(--danger-text), #fff);
+}
+
 /* ===== High contrast =====
    data-contrast is set by theme-init.js and App.svelte: chosen in the settings or enabled in the system.
    :root:root — to override the chosen theme's colours (#theme-palette) */
