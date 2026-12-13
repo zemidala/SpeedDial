@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {expect, keepWholeImage, makePng, openSettings, seed, test, tile} from './fixtures';
+import {expect, keepWholeImage, makePng, openSettings, seed, test, tile, choose} from './fixtures';
 
 test.use({hostAccess: true});
 // Screenshots need real windows to be drawn; with many browsers running in parallel one sometimes isn't ready in time
@@ -215,7 +215,7 @@ test.describe('automatic thumbnails', () => {
     const custom = await thumbnailOf(newtab, 'Auto').getAttribute('src');
 
     const dialog = await openSettings(newtab, 'Общие');
-    await dialog.getByLabel('Автоматические миниатюры').selectOption('Выключены');
+    await choose(dialog.getByLabel('Автоматические миниатюры'), 'Выключены');
     await dialog.getByRole('button', {name: 'Готово'}).click();
 
     const site = await context.newPage();

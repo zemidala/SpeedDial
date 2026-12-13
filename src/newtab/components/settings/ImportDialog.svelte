@@ -7,6 +7,7 @@
   import {type FolderOption, flattenFolders} from '../../../lib/folders';
   import {t} from '../../../lib/i18n/index.svelte';
   import {showNotice} from '../../../lib/notice.svelte';
+  import Dropdown from '../ui/Dropdown.svelte';
   import Modal from '../ui/Modal.svelte';
 
   // Importing a browser's bookmarks file. Merging (the default): the bar into the bar, same-named folders merge,
@@ -135,11 +136,12 @@
       </p>
 
       <label class="import-form__label" for="{formId}-parent">{t.importHtml.parent}</label>
-      <select id="{formId}-parent" class="input" bind:value={parentId}>
-        {#each folders as folder (folder.id)}
-          <option value={folder.id}>{'\u00a0\u00a0\u00a0'.repeat(folder.depth)}{folder.title}</option>
-        {/each}
-      </select>
+      <Dropdown
+        id="{formId}-parent"
+        value={parentId}
+        options={folders.map((folder) => ({value: folder.id, label: folder.title, depth: folder.depth}))}
+        onchange={(value) => (parentId = value)}
+      />
 
       <label class="import-form__check">
         <input type="checkbox" bind:checked={intoNewFolder}>

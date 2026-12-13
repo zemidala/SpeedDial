@@ -69,7 +69,7 @@ test('the invitation turns on the shelves below the start page tiles', async ({n
   await expect(mostVisited.getByRole('button', {name: /^Все/})).toHaveText(/Все\s*2/);
   await mostVisited.getByRole('button', {name: /^Все/}).click();
   await expect(tile(newtab, 'Alpha site')).toBeVisible();
-  await expect(folderSelect(newtab)).toHaveValue('most-visited');
+  await expect(folderSelect(newtab)).toHaveAttribute('data-value', 'most-visited');
   await expect(newtab.getByRole('button', {name: 'Добавить закладку'})).toHaveCount(0);
   await expect(newtab.getByRole('checkbox', {name: 'Выбрать «Alpha site»'})).toHaveCount(0);
   await expect(newtab.getByRole('button', {name: 'Обновить миниатюры'})).toHaveCount(0);
@@ -105,7 +105,9 @@ test('recently closed: the shelf updates by itself; turning it off hides it', as
   await settings.getByLabel('Недавно закрытые вкладки').uncheck();
   await settings.getByRole('button', {name: 'Готово'}).click();
   await expect(recentlyClosed).toHaveCount(0);
-  await expect(folderSelect(newtab).locator('option', {hasText: 'Недавно закрытые'})).toHaveCount(0);
+  await folderSelect(newtab).click();
+  await expect(newtab.getByRole('listbox').getByRole('option', {name: 'Главная'})).toBeVisible();
+  await expect(newtab.getByRole('listbox').getByRole('option', {name: 'Недавно закрытые'})).toHaveCount(0);
 });
 
 test('"Not now" hides the invitation for good', async ({newtab}) => {

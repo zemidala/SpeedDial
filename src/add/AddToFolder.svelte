@@ -6,6 +6,7 @@
   import {sendMessage} from '../lib/messages';
   import {loadSettings} from '../lib/settings/storage';
   import {displayHost} from '../lib/url';
+  import OptionList from '../newtab/components/ui/OptionList.svelte';
 
   // Any folder for a page or link from the browser's context menu; the name can be adjusted.
   // The folder offered first: the last one used from the menu, else the default folder
@@ -62,13 +63,17 @@
       bind:value={name}
     >
 
-    <label class="add-folder__label" for="{formId}-folder">{t.header.folder}</label>
-    <!-- Folders of the whole tree; nesting shown by indentation (non-breaking spaces: a list drops plain ones) -->
-    <select id="{formId}-folder" class="input" size="10" bind:value={folderId}>
-      {#each folders as folder (folder.id)}
-        <option value={folder.id}>{'\u00a0\u00a0\u00a0'.repeat(folder.depth)}{folder.title || t.addToFolder.untitled}</option>
-      {/each}
-    </select>
+    <span class="add-folder__label" aria-hidden="true">{t.header.folder}</span>
+    <div class="add-folder__folders">
+      {#if folders.length > 0}
+        <OptionList
+          label={t.header.folder}
+          value={folderId}
+          options={folders.map((folder) => ({value: folder.id, label: folder.title || t.addToFolder.untitled, depth: folder.depth}))}
+          onselect={(value) => (folderId = value)}
+        />
+      {/if}
+    </div>
 
     {#if error}
       <p class="add-folder__error" role="alert">{error}</p>
@@ -82,6 +87,10 @@
 </main>
 
 <style>
+  :global(#app) {
+    height: 100%;
+  }
+
   .add-folder {
     display: flex;
     flex-direction: column;
@@ -121,9 +130,15 @@
     margin-top: 6px;
   }
 
-  .add-folder__form select {
+  .add-folder__folders {
+    display: flex;
     flex: 1;
+    flex-direction: column;
     min-height: 0;
+    padding: 4px;
+    border: 1px solid var(--field-border);
+    border-radius: var(--radius);
+    background: var(--field-bg);
   }
 
   .add-folder__error {

@@ -3,6 +3,7 @@
   import {ROOT_FOLDER_ID} from '../../../lib/constants';
   import {type FolderOption, getFolderOptions} from '../../../lib/folders';
   import {t} from '../../../lib/i18n/index.svelte';
+  import Dropdown from '../ui/Dropdown.svelte';
 
   let options = $state.raw<FolderOption[] | null>(null);
 
@@ -30,36 +31,35 @@
   const missing = $derived(options !== null && bookmarks.loaded && (!known || emptyHome));
 </script>
 
-<select
-  class="folder-select input"
-  aria-label={t.header.folder}
-  aria-invalid={missing || undefined}
+<Dropdown
+  class="folder-select"
+  label={t.header.folder}
+  invalid={missing}
   title={missing ? t.common.chooseFolder : undefined}
   value={missing ? '' : bookmarks.folderId}
-  onchange={(event) => bookmarks.navigate(event.currentTarget.value)}
->
-  {#if missing}
-    <option value="" disabled>{t.common.chooseFolder}</option>
-  {/if}
-  <option value={ROOT_FOLDER_ID}>{t.common.home}</option>
-  {#each options ?? [] as option (option.id)}
-    <option value={option.id}>{'\u00a0\u00a0\u00a0'.repeat(option.depth)}{option.title} ({option.bookmarkCount})</option>
-  {/each}
-  {#each enabledVirtualFolders() as folder (folder.id)}
-    <option value={folder.id}>{folder.title}</option>
-  {/each}
-</select>
+  placeholder={t.common.chooseFolder}
+  options={[
+    {value: ROOT_FOLDER_ID, label: t.common.home},
+    ...(options ?? []).map((option) => ({
+      value: option.id,
+      label: option.title,
+      depth: option.depth,
+      count: option.bookmarkCount,
+    })),
+    ...enabledVirtualFolders().map((folder) => ({value: folder.id, label: folder.title})),
+  ]}
+  onchange={(value) => bookmarks.navigate(value)}
+/>
 
 <style>
   /* As wide as the round buttons above, as tall as the search field. A list is as wide as its longest folder name
      by itself; width 0 keeps the names from widening the column, min-width stretches it to the column's width */
-  .folder-select {
+  :global(.folder-select) {
     width: 0;
     min-width: 100%;
     height: 44px;
     padding-block: 0;
     border-radius: var(--radius);
     box-shadow: var(--shadow);
-    text-overflow: ellipsis;
   }
 </style>

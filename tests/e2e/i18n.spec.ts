@@ -1,5 +1,5 @@
 import {readFileSync} from 'node:fs';
-import {expect, EXTENSION_PATH, openSettings, seed, test, tile} from './fixtures';
+import {expect, EXTENSION_PATH, openSettings, seed, test, tile, choose} from './fixtures';
 
 test.beforeEach(async ({newtab}) => {
   await seed(newtab, [{title: 'Example', url: 'https://example.com/'}]);
@@ -21,13 +21,13 @@ test.describe('English browser', () => {
     await newtab.getByRole('button', {name: 'Settings'}).click();
     const dialog = newtab.getByRole('dialog', {name: 'Settings'});
     await expect(dialog.getByRole('tab')).toHaveText(['Appearance', 'General', 'Backups', 'Advanced', 'About']);
-    await expect(dialog.getByLabel('Language')).toHaveValue('auto');
+    await expect(dialog.getByLabel('Language')).toHaveAttribute('data-value', 'auto');
   });
 
   test('Russian can be chosen in the settings — the interface changes immediately', async ({newtab}) => {
     await newtab.getByRole('button', {name: 'Settings'}).click();
     const settings = newtab.getByRole('dialog', {name: 'Settings'});
-    await settings.getByLabel('Language').selectOption('ru');
+    await choose(settings.getByLabel('Language'), 'ru');
 
     const russian = newtab.getByRole('dialog', {name: 'Настройки'});
     await expect(russian.getByRole('tab')).toHaveText(['Вид', 'Общие', 'Копии', 'Расширенные', 'О программе']);
@@ -54,7 +54,7 @@ test('Russian browser — Russian interface; English in the settings', async ({n
   await expect(newtab).toHaveTitle('Новая вкладка');
 
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Язык').selectOption('en');
+  await choose(dialog.getByLabel('Язык'), 'en');
   await expect(newtab.getByRole('dialog', {name: 'Settings'}).getByRole('tab', {name: 'Appearance'})).toBeVisible();
   await expect(tile(newtab, 'Example')).toBeVisible();
 });

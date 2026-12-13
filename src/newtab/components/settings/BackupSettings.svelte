@@ -14,6 +14,7 @@
   import {permissions} from '../../../lib/permissions.svelte';
   import {settings} from '../../../lib/settings/store.svelte';
   import ImportDialog from './ImportDialog.svelte';
+  import Dropdown from '../ui/Dropdown.svelte';
   import RestoreDialog from './RestoreDialog.svelte';
   import SettingRow from './SettingRow.svelte';
   import SettingsGroup from './SettingsGroup.svelte';
@@ -205,13 +206,16 @@
   </p>
   <SettingRow label={t.backup.service} hint={PRESETS[preset].hint}>
     {#snippet children(id)}
-      <select {id} class="input" value={preset} onchange={(event) => choosePreset(event.currentTarget.value as PresetId)}>
-        {#each presets as [id, item] (id)}
-          <option value={id} disabled={unavailable(item)}>
-            {unavailable(item) ? t.backup.inDevelopment(item.label) : item.label}
-          </option>
-        {/each}
-      </select>
+      <Dropdown
+        {id}
+        value={preset}
+        options={presets.map(([value, item]) => ({
+          value,
+          label: unavailable(item) ? t.backup.inDevelopment(item.label) : item.label,
+          disabled: unavailable(item),
+        }))}
+        onchange={(value) => choosePreset(value as PresetId)}
+      />
     {/snippet}
   </SettingRow>
   {#if OAUTH_IN_DEVELOPMENT}

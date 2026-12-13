@@ -1,4 +1,4 @@
-import {expect, getChildren, seed, test, tile} from './fixtures';
+import {expect, getChildren, seed, test, tile, choose} from './fixtures';
 
 // The browser's own context menu can't be opened or clicked from a test: the menu is checked as the service worker
 // builds it, and "Other folder…" — through its window, which adds the bookmark the same way the menu does
@@ -59,8 +59,8 @@ test('"Other folder…": any folder, the name can be changed; the folder is reme
 
   // Nested folders are indented: "Old games" is two levels below the bar
   const folder = window.getByLabel('Папка');
-  await expect(folder.locator('option', {hasText: 'Old games'})).toHaveText(/^\u00a0{6}Old games$/);
-  await folder.selectOption(oldGamesId);
+  await expect(folder.getByRole('option', {name: 'Old games'})).toHaveCSS('padding-left', '48px');
+  await choose(folder, oldGamesId);
   await window.getByLabel('Название').fill('Новости');
   await window.getByRole('button', {name: 'Добавить'}).click();
 
@@ -72,5 +72,5 @@ test('"Other folder…": any folder, the name can be changed; the folder is reme
   // Next time the recent folder is offered first
   const again = await context.newPage();
   await again.goto(`chrome-extension://${extensionId}/add.html?${params}`);
-  await expect(again.getByLabel('Папка')).toHaveValue(oldGamesId);
+  await expect(again.getByRole('option', {selected: true})).toHaveAttribute('data-value', oldGamesId);
 });

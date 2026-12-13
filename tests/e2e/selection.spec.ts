@@ -1,5 +1,5 @@
 import type {Locator, Page} from '@playwright/test';
-import {dropAt, expect, getChildren, seed, test, tile} from './fixtures';
+import {dropAt, expect, getChildren, seed, test, tile, choose} from './fixtures';
 
 test.beforeEach(async ({context, newtab}) => {
   await context.route('https://*.example/**', (route) => route.fulfill({body: '<title>Страница</title>'}));
@@ -66,7 +66,7 @@ test('moving to a folder and deleting a group with undo', async ({newtab}) => {
 
   await bar(newtab).getByRole('button', {name: 'Переместить в папку…'}).click();
   const dialog = newtab.getByRole('dialog', {name: 'Переместить 2 элемента'});
-  await dialog.getByLabel('Папка').selectOption({label: 'Папка'});
+  await choose(dialog.getByLabel('Папка'), 'Папка');
   await dialog.getByRole('button', {name: 'Переместить'}).click();
 
   await expect.poll(() => browserOrder(newtab, folderId)).toEqual(['Внутри', 'Бета', 'Дельта']);

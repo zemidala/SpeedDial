@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {expect, openSettings, seed, test, tile} from './fixtures';
+import {expect, openSettings, seed, test, tile, choose} from './fixtures';
 
 test.beforeEach(async ({newtab}) => {
   // Exact theme colours are checked without light theme softening; the softening itself has its own test
@@ -80,7 +80,7 @@ test('theme previews show the variant for the current mode', async ({newtab}) =>
   await expect(catppuccinBar).toHaveCSS('background-color', 'rgb(49, 50, 68)'); // Mocha
 
   // An explicitly chosen mode is respected too
-  await dialog.getByLabel('Светлая или тёмная').selectOption('light');
+  await choose(dialog.getByLabel('Светлая или тёмная'), 'light');
   await expect(catppuccinBar).toHaveCSS('background-color', 'rgb(239, 241, 245)');
 });
 

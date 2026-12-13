@@ -3,6 +3,7 @@
   import {canListSystemFonts, firstFamily, fontStack, installedFonts, SYSTEM_FONT, systemFontFamilies} from '../../../lib/fonts';
   import {t} from '../../../lib/i18n/index.svelte';
   import {settings} from '../../../lib/settings/store.svelte';
+  import Dropdown from '../ui/Dropdown.svelte';
   import SettingRow from './SettingRow.svelte';
 
   // Font picker with installed fonts; below it a sample line set in the chosen font, as in Edge's font settings.
@@ -21,6 +22,11 @@
   const current = $derived(firstFamily(settings.current.fontFamily));
   const known = $derived(current === SYSTEM_FONT || fonts.includes(current));
   const selected = $derived(customChosen || (fonts.length > 0 && !known) ? CUSTOM : current);
+  const fontOptions = $derived([
+    {value: SYSTEM_FONT, label: t.view.fontSystem},
+    ...fonts.map((font) => ({value: font, label: font, font: fontStack(font)})),
+    {value: CUSTOM, label: t.view.fontCustom},
+  ]);
 
   function choose(value: string) {
     customChosen = value === CUSTOM;
@@ -38,13 +44,7 @@
 <div class="font-row">
   <SettingRow label={t.view.font} setting="fontFamily">
     {#snippet children(id)}
-      <select {id} class="input" value={selected} onchange={(event) => choose(event.currentTarget.value)}>
-        <option value={SYSTEM_FONT}>{t.view.fontSystem}</option>
-        {#each fonts as font (font)}
-          <option value={font} style:font-family={fontStack(font)}>{font}</option>
-        {/each}
-        <option value={CUSTOM}>{t.view.fontCustom}</option>
-      </select>
+      <Dropdown {id} value={selected} options={fontOptions} onchange={choose}/>
     {/snippet}
   </SettingRow>
   <p class="font-row__sample" style:font-family={settings.current.fontFamily}>{t.view.fontSample}</p>

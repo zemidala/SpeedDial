@@ -1,4 +1,4 @@
-import {expect, openSettings, seed, test, tile} from './fixtures';
+import {expect, openSettings, seed, test, tile, choose} from './fixtures';
 
 const LIGHT_SURFACE = 'rgb(255, 255, 255)';
 const DARK_SURFACE = 'rgb(44, 48, 57)'; // #2c3039
@@ -38,7 +38,7 @@ test('switching the theme with the button and in the settings', async ({newtab})
 
   // "System default" removes the explicit choice
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Светлая или тёмная').selectOption('auto');
+  await choose(dialog.getByLabel('Светлая или тёмная'), 'auto');
   await expect(newtab.locator('html')).not.toHaveAttribute('data-theme');
 });
 
@@ -189,12 +189,12 @@ test('contrast: system default, high, normal', async ({newtab}) => {
 
   // "Normal" — even with system high contrast
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Контрастность').selectOption('normal');
+  await choose(dialog.getByLabel('Контрастность'), 'normal');
   await expect(html).not.toHaveAttribute('data-contrast');
   await expect(cardBorder).toHaveCSS('border-top-width', '1px');
 
   await newtab.emulateMedia({contrast: 'no-preference'});
-  await dialog.getByLabel('Контрастность').selectOption('high');
+  await choose(dialog.getByLabel('Контрастность'), 'high');
   await expect(html).toHaveAttribute('data-contrast', 'high');
   // A folder gets an accent-coloured border, names are bold
   await expect(tile(newtab, 'Папка').locator('.tile__card')).toHaveCSS('border-top-color', 'rgb(0, 102, 204)');
@@ -212,17 +212,17 @@ test('fonts: text size, font sample, custom font, tile names', async ({newtab}) 
   const dialog = await openSettings(newtab);
 
   await expect(html).toHaveCSS('font-size', '16px');
-  await dialog.getByLabel('Размер шрифта').selectOption({label: 'Крупный'});
+  await choose(dialog.getByLabel('Размер шрифта'), 'Крупный');
   await expect(html).toHaveCSS('font-size', '18px');
   await expect(title).toHaveCSS('font-size', '14.625px'); // 0.8125rem at 18px
 
   // The sample text is set in the chosen font
-  await dialog.getByLabel('Шрифт', {exact: true}).selectOption('Georgia');
+  await choose(dialog.getByLabel('Шрифт', {exact: true}), 'Georgia');
   await expect(dialog.getByText('Съешь же ещё этих мягких французских булок, да выпей чаю'))
     .toHaveCSS('font-family', /Georgia/);
 
   // "Other…" — any name typed in
-  await dialog.getByLabel('Шрифт', {exact: true}).selectOption({label: 'Другой…'});
+  await choose(dialog.getByLabel('Шрифт', {exact: true}), 'Другой…');
   await dialog.getByLabel('Название шрифта').fill('Comic Sans MS');
   await expect(newtab.locator('body')).toHaveCSS('font-family', /^"?Comic Sans MS/);
 
@@ -240,7 +240,7 @@ test('fonts: text size, font sample, custom font, tile names', async ({newtab}) 
 
 test('page background: colour', async ({newtab}) => {
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Фон', {exact: true}).selectOption('color');
+  await choose(dialog.getByLabel('Фон', {exact: true}), 'color');
   await dialog.getByLabel('Цвет фона').fill('#336699');
   await expect(newtab.locator('body')).toHaveCSS('background-color', 'rgb(51, 102, 153)');
 });

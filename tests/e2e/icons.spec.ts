@@ -1,5 +1,5 @@
 import type {BrowserContext, Page} from '@playwright/test';
-import {expect, grantPermissions, makeIco, makePng, openSettings, seed, test, tile} from './fixtures';
+import {expect, grantPermissions, makeIco, makePng, openSettings, seed, test, tile, choose} from './fixtures';
 
 // Stub site: a page and files by path. The CORS header is needed while site access is imitated
 async function serveSite(context: BrowserContext, origin: string, files: Record<string, {type: string; body: Buffer | string}>) {
@@ -141,7 +141,7 @@ test('custom icon service URL', async ({context, newtab}) => {
   await seed(newtab, [{title: 'GitHub', url: 'https://github.com/zemidala'}]);
 
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Сервис иконок').selectOption('custom');
+  await choose(dialog.getByLabel('Сервис иконок'), 'custom');
   await dialog.getByLabel('Адрес иконки').fill('https://logos.example/{{website}}.png');
 
   const image = tile(newtab, 'GitHub').locator('.site-icon__image');
@@ -231,7 +231,7 @@ test('an SVG icon that changes with the theme follows SpeedDial\'s theme, not th
 
   // Switching SpeedDial to light draws it black
   const dialog = await openSettings(newtab);
-  await dialog.getByLabel('Светлая или тёмная').selectOption('light');
+  await choose(dialog.getByLabel('Светлая или тёмная'), 'light');
   await expect.poll(brightness).toBeLessThan(50);
 });
 
