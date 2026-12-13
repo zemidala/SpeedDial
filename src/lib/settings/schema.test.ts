@@ -20,10 +20,11 @@ describe('sanitizeSettings', () => {
   });
 
   it('clamps numbers to the range', () => {
-    expect(sanitizeSettings({columns: 100, containerWidth: 5, captureDelay: Number.NaN})).toMatchObject({
+    expect(sanitizeSettings({columns: 100, containerWidth: 5, captureDelay: Number.NaN, lightDimming: 30})).toMatchObject({
       columns: 12,
       containerWidth: 40,
       captureDelay: DEFAULT_SETTINGS.captureDelay,
+      lightDimming: 15,
     });
   });
 

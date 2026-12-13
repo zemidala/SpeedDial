@@ -677,6 +677,16 @@ export const en = {
     // The newest release first; each release lists what users will notice
     releases: [
       {
+        release: '2.2.0',
+        changes: [
+          'Lists, check boxes, sliders, the colour picker and tooltips are SpeedDial’s own now, in the colours of your theme, instead of the browser’s grey ones',
+          'Long lists have a search field; the font list shows each font in itself; the folder list shows nesting and how many bookmarks each folder holds',
+          'Pick a colour with the mouse, from eight ready ones or by its code',
+          'Hints, values and error messages are easier to read in every theme; in the dark theme the main buttons are darker with white text',
+          'Softening the light theme now goes up to 15%: beyond that text couldn’t stay readable',
+        ],
+      },
+      {
         release: '2.1.0',
         changes: [
           'Picture from the page: a bookmark without a thumbnail gets the picture its site provides for link previews. Turn it on in Settings → General',
