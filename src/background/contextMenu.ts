@@ -16,9 +16,16 @@ const CONTEXTS = ['page', 'link'] as chrome.contextMenus.CreateProperties['conte
 
 const REBUILD_DELAY = 300; // Folder changes come in bursts (an import, a move of many)
 let rebuildTimer: ReturnType<typeof setTimeout> | undefined;
+let menuQueue: Promise<void> = Promise.resolve();
 
 /** The menu from scratch: shown or not by the setting, with the current folder names */
-export async function syncContextMenu(): Promise<void> {
+export function syncContextMenu(): Promise<void> {
+  const run = menuQueue.then(buildContextMenu);
+  menuQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function buildContextMenu(): Promise<void> {
   const {browserContextMenu, language} = await loadSettings();
   setLanguage(language);
   await chrome.contextMenus.removeAll();

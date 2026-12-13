@@ -5,14 +5,10 @@ test.use({hostAccess: true});
 // Screenshots need real windows to be drawn; with many browsers running in parallel one sometimes isn't ready in time
 test.describe.configure({retries: 2});
 
-test.beforeEach(async ({context, newtab}) => {
-  await context.route('https://shot.example/**', (route) => route.fulfill({
-    contentType: 'text/html',
-    body: '<body style="margin:0;background:#00a0e0"><h1>Снимок</h1></body>',
-  }));
+test.beforeEach(async ({newtab, pageServer}) => {
   await seed(newtab, [
-    {title: 'Shot', url: 'https://shot.example/'},
-    {title: 'Папка', children: [{title: 'Inner', url: 'https://shot.example/inner'}]},
+    {title: 'Shot', url: pageServer},
+    {title: 'Папка', children: [{title: 'Inner', url: `${pageServer}inner`}]},
   ]);
   await expect(tile(newtab, 'Shot')).toBeVisible();
 });
@@ -113,7 +109,7 @@ test('creating thumbnails stops on a second press', async ({newtab}) => {
   await expect(newtab.getByRole('button', {name: 'Обновить миниатюры'})).toBeVisible();
 });
 
-test('screenshot when creating a bookmark', async ({newtab}) => {
+test('screenshot when creating a bookmark', async ({newtab, pageServer}) => {
   const dialog = await openSettings(newtab, 'Общие');
   await dialog.getByLabel('Снимок страницы при создании закладки').check();
   await dialog.getByRole('button', {name: 'Готово'}).click();
@@ -121,7 +117,7 @@ test('screenshot when creating a bookmark', async ({newtab}) => {
   await newtab.getByRole('button', {name: 'Добавить закладку'}).click();
   const form = newtab.getByRole('dialog', {name: 'Новая закладка'});
   await form.getByLabel('Название').fill('Новая');
-  await form.getByLabel('Адрес').fill('shot.example/new');
+  await form.getByLabel('Адрес').fill(`${pageServer}new`);
   await form.getByRole('button', {name: 'Создать'}).click();
 
   await expect(thumbnailOf(newtab, 'Новая')).toBeVisible({timeout: 20_000});

@@ -1,4 +1,6 @@
 import {cpSync, mkdtempSync, readFileSync, writeFileSync} from 'node:fs';
+import {createServer} from 'node:http';
+import type {AddressInfo} from 'node:net';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {type BrowserContext, chromium, type Page, test as base} from '@playwright/test';
@@ -41,6 +43,10 @@ function getHostAccessBuild(): string {
   return hostAccessBuild;
 }
 
+interface WorkerFixtures {
+  pageServer: string;
+}
+
 interface Fixtures {
   /** Site access granted up front (via the manifest) */
   hostAccess: boolean;
@@ -57,7 +63,18 @@ interface Fixtures {
 }
 
 // Each test gets a clean Chromium profile with the extension loaded from dist/
-export const test = base.extend<Fixtures>({
+export const test = base.extend<Fixtures, WorkerFixtures>({
+  pageServer: [async ({}, use) => {
+    const server = createServer((request, response) => {
+      const background = new URL(request.url ?? '/', 'http://127.0.0.1').searchParams.get('bg') ?? '00a0e0';
+      response.writeHead(200, {'Content-Type': 'text/html; charset=utf-8'});
+      response.end(`<body style="margin:0;background:#${background.replace(/[^0-9a-f]/gi, '')}"><h1>Shot</h1></body>`);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    await use(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+    await new Promise((resolve) => server.close(resolve));
+  }, {scope: 'worker'}],
+
   hostAccess: [false, {option: true}],
   isolatedBuild: [false, {option: true}],
   browserLocale: ['ru-RU', {option: true}],
