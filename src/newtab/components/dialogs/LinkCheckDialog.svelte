@@ -236,6 +236,7 @@
         {#each problems as {entry, check} (entry.id)}
           <li class="link-check__item">
             <input
+              class="check"
               type="checkbox"
               aria-label={t.linkCheck.select(entry.title || entry.url)}
               checked={selected.has(entry.id)}
@@ -311,10 +312,6 @@
     border-top: 1px solid var(--border);
   }
 
-  .link-check__item input {
-    accent-color: var(--accent);
-  }
-
   .link-check__name {
     display: flex;
     flex-direction: column;
@@ -340,7 +337,7 @@
 
   .link-check__reason--notFound,
   .link-check__reason--unreachable {
-    color: var(--danger);
+    color: var(--danger-ink);
   }
 
   .link-check__reason--serverError {
@@ -350,11 +347,11 @@
   .link-check__folder {
     overflow: hidden;
     max-width: 220px;
-    padding: 2px 8px;
+    padding: 1px 8px;
     border: 0;
     border-radius: 10px;
     background: var(--surface-hover);
-    color: var(--text-muted);
+    color: var(--text);
     font-size: 0.75rem;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -362,7 +359,7 @@
   }
 
   .link-check__folder:hover {
-    color: var(--accent);
+    color: var(--accent-ink);
   }
 
   .link-check__hint {
@@ -373,7 +370,7 @@
 
   .link-check__error {
     margin: 12px 0 0;
-    color: var(--danger);
+    color: var(--danger-ink);
     font-size: 0.8125rem;
   }
 

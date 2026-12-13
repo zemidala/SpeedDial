@@ -447,7 +447,7 @@
 
   .backup-settings__error {
     margin: 12px 0 0;
-    color: var(--danger);
+    color: var(--danger-ink);
     font-size: 0.8125rem;
   }
 </style>

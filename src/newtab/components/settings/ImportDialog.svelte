@@ -92,14 +92,14 @@
   <form id={formId} class="import-form" {onsubmit}>
     <div class="import-form__modes" role="radiogroup" aria-label={t.importHtml.modes}>
       <label class="import-form__mode">
-        <input type="radio" name="{formId}-mode" value="merge" bind:group={mode}>
+        <input class="check" type="radio" name="{formId}-mode" value="merge" bind:group={mode}>
         <span>
           <span class="import-form__mode-label">{t.importHtml.merge}</span>
           <span class="import-form__muted">{t.importHtml.mergeHint}</span>
         </span>
       </label>
       <label class="import-form__mode">
-        <input type="radio" name="{formId}-mode" value="separate" bind:group={mode}>
+        <input class="check" type="radio" name="{formId}-mode" value="separate" bind:group={mode}>
         <span>
           <span class="import-form__mode-label">{t.importHtml.separate}</span>
           <span class="import-form__muted">{t.importHtml.separateHint}</span>
@@ -144,7 +144,7 @@
       />
 
       <label class="import-form__check">
-        <input type="checkbox" bind:checked={intoNewFolder}>
+        <input class="check" type="checkbox" bind:checked={intoNewFolder}>
         {t.importHtml.intoNewFolder}
       </label>
       {#if intoNewFolder}
@@ -152,7 +152,7 @@
       {/if}
 
       <label class="import-form__check">
-        <input type="checkbox" bind:checked={skipDuplicates}>
+        <input class="check" type="checkbox" bind:checked={skipDuplicates}>
         {t.importHtml.skipDuplicates}
       </label>
 
@@ -193,13 +193,12 @@
   .import-form__mode {
     display: flex;
     align-items: flex-start;
-    gap: 10px;
+    gap: 8px;
     cursor: pointer;
   }
 
   .import-form__mode input {
-    margin-top: 3px;
-    accent-color: var(--accent);
+    margin-top: 1px;
   }
 
   .import-form__mode-label {
@@ -231,13 +230,9 @@
     cursor: pointer;
   }
 
-  .import-form__check input {
-    accent-color: var(--accent);
-  }
-
   .import-form__error {
     margin: 0;
-    color: var(--danger);
+    color: var(--danger-ink);
     font-size: 0.8125rem;
   }
 </style>

@@ -190,7 +190,7 @@
         aria-disabled={option.disabled || undefined}
         style:padding-left={option.depth ? `${8 + option.depth * 20}px` : undefined}
         style:font-family={option.font}
-        onpointermove={() => !option.disabled && index !== active && (active = index)}
+        onpointermove={(event) => (event.movementX || event.movementY) && !option.disabled && index !== active && (active = index)}
         onmousedown={(event) => event.preventDefault()}
         onclick={() => choose(option)}
       >

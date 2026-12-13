@@ -66,6 +66,10 @@
     color-mix(in oklab, var(--accent), #000 35%),
     color-mix(in oklab, var(--accent), #fff 65%)
   );
+  --danger-ink: light-dark(
+    color-mix(in oklab, var(--danger), #000 35%),
+    color-mix(in oklab, var(--danger), #fff 55%)
+  );
 }
 
 :root {

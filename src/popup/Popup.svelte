@@ -134,7 +134,7 @@
   }
 
   .popup__stat--broken dd {
-    color: var(--danger);
+    color: var(--danger-ink);
   }
 
   .popup__updates {

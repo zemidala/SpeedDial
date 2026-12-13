@@ -26,7 +26,7 @@ function contrastProblems(palette: ThemePalette): string[] {
     ['dangerText', 'danger'],
   ];
   return pairs
-    .map(([foreground, background]) => ({foreground, background, ratio: contrastRatio(palette[foreground], palette[background])}))
+    .map(([foreground, background]) => ({foreground, background, ratio: contrastRatio(palette[foreground]!, palette[background]!)}))
     .filter(({ratio}) => ratio < AA)
     .map(({foreground, background, ratio}) => `${foreground} на ${background}: ${ratio.toFixed(2)}`);
 }
@@ -101,7 +101,7 @@ describe('text on the resolved palette (APCA)', () => {
   ];
   const cases = presets.flatMap((preset) => [0, 5, 10, 15].map((dimming) => [preset.name, dimming, preset] as const));
 
-  it.each(cases)('%s, softening %s%%: text and secondary text at least Lc 75', (_name, dimming, preset) => {
+  it.each(cases)('%s, softening %s%%: text, secondary and error text at least Lc 75',(_name, dimming, preset) => {
     const resolved = withDimming(preset, dimming);
     for (const [palette, dark] of [[resolved.light, false], [resolved.dark, true]] as const) {
       const panels = [palette.surface, palette.surfaceMuted, palette.tile];
@@ -109,8 +109,8 @@ describe('text on the resolved palette (APCA)', () => {
       for (const panel of panels) {
         expect(lc(palette.text, panel)).toBeGreaterThanOrEqual(75);
         expect(lc(palette.textMuted, panel)).toBeGreaterThanOrEqual(75);
-      }
-    }
+        expect(lc(palette.dangerInk!, panel)).toBeGreaterThanOrEqual(75);
+      }    }
   });
 
   it('secondary text stays distinct from the main text', () => {
@@ -154,6 +154,6 @@ describe('paletteCss', () => {
     expect(css).toMatch(/^:root:root \{/);
     expect(css).toContain('--surface: light-dark(#ffffff, #2c3039);');
     expect(css).toContain('--tile-bg: light-dark(#ffffff, #2c3039);');
-    expect(css.match(/light-dark/g)).toHaveLength(19);
+    expect(css.match(/light-dark/g)).toHaveLength(20);
   });
 });

@@ -105,7 +105,7 @@
   }
 
   .refresh-button:hover :global(.refresh-button__stop) {
-    color: var(--danger);
+    color: var(--danger-ink);
   }
 
   .refresh-button__count {

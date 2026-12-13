@@ -91,6 +91,7 @@
             {#each group.entries as entry (entry.id)}
               <li class="duplicates__entry">
                 <input
+                  class="check check--danger"
                   type="checkbox"
                   aria-label={t.duplicates.mark(entry.title, folderPath(entry))}
                   checked={marked.has(entry.id)}
@@ -171,7 +172,7 @@
   .duplicates__warning {
     flex-shrink: 0;
     margin-left: auto;
-    color: var(--danger);
+    color: var(--danger-ink);
   }
 
   .duplicates__entries {
@@ -188,10 +189,6 @@
     padding: 4px 0;
   }
 
-  .duplicates__entry input {
-    accent-color: var(--danger);
-  }
-
   .duplicates__title {
     overflow: hidden;
     text-overflow: ellipsis;
@@ -201,11 +198,11 @@
   .duplicates__folder {
     overflow: hidden;
     max-width: 280px;
-    padding: 2px 8px;
+    padding: 1px 8px;
     border: 0;
     border-radius: 10px;
     background: var(--surface-hover);
-    color: var(--text-muted);
+    color: var(--text);
     font-size: 0.75rem;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -213,12 +210,12 @@
   }
 
   .duplicates__folder:hover {
-    color: var(--accent);
+    color: var(--accent-ink);
   }
 
   .duplicates__error {
     margin: 12px 0 0;
-    color: var(--danger);
+    color: var(--danger-ink);
     font-size: 0.8125rem;
   }
 </style>

@@ -143,7 +143,7 @@
 
   .add-folder__error {
     margin: 0;
-    color: var(--danger);
+    color: var(--danger-ink);
   }
 
   .add-folder__actions {

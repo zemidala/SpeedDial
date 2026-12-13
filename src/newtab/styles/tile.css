@@ -78,7 +78,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--danger);
+  color: var(--danger-ink);
 }
 
 /* The size follows the icon size setting, but stays moderate — the lines are as thin as in the other interface icons */
