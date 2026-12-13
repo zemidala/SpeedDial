@@ -92,7 +92,7 @@
 
   <SettingsGroup title={t.support.title}>
     <SettingRow label="Boosty" hint={t.support.hint}>
-      <a class="button button--primary" href={SUPPORT_URL} target="_blank" rel="noopener">♥ {t.support.button}</a>
+      <a class="button button--primary" href={SUPPORT_URL} target="_blank" rel="noopener">{t.support.button}</a>
     </SettingRow>
   </SettingsGroup>
 {/if}

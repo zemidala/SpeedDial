@@ -25,7 +25,7 @@
 
   <section class="welcome__support">
     <p>{t.support.hint}</p>
-    <a class="button" href={SUPPORT_URL} target="_blank" rel="noopener">♥ {t.support.button}</a>
+    <a class="button" href={SUPPORT_URL} target="_blank" rel="noopener">{t.support.button}</a>
   </section>
 </main>
 

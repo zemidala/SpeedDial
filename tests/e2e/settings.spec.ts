@@ -55,12 +55,12 @@ test('About shows the version and build and copies the details', async ({newtab}
   expect(await newtab.evaluate(() => (window as unknown as {copied: string}).copied)).toMatch(new RegExp(`^SpeedDial ${version}\\nСборка: \\d+ \\(`));
 
   // Donation placeholder and the welcome page
-  await expect(dialog.getByRole('link', {name: '♥ Поддержать автора'})).toHaveAttribute('href', /^https:\/\/boosty\.to\//);
+  await expect(dialog.getByRole('link', {name: 'Поддержать автора'})).toHaveAttribute('href', /^https:\/\/boosty\.to\//);
   const welcome = newtab.context().waitForEvent('page');
   await dialog.getByRole('link', {name: 'Страница приветствия'}).click();
   const page = await welcome;
   await expect(page.getByRole('heading', {name: 'Спасибо за установку SpeedDial'})).toBeVisible();
-  await expect(page.getByRole('link', {name: '♥ Поддержать автора'})).toHaveAttribute('href', /^https:\/\/boosty\.to\//);
+  await expect(page.getByRole('link', {name: 'Поддержать автора'})).toHaveAttribute('href', /^https:\/\/boosty\.to\//);
   await page.getByRole('link', {name: 'Открыть SpeedDial'}).click();
   await expect(page).toHaveURL(/newtab\.html$/);
 });
