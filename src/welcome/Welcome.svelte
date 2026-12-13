@@ -63,7 +63,8 @@
   }
 
   .welcome__open {
-    padding: 10px 24px;
+    min-height: 44px;
+    padding: 0 24px;
     font-size: 1rem;
   }
 

@@ -18,6 +18,7 @@
   import {isWebUrl} from '../../../lib/url';
   import SiteIcon from '../grid/SiteIcon.svelte';
   import Modal from '../ui/Modal.svelte';
+  import ProgressBar from '../ui/ProgressBar.svelte';
 
   // Checks web bookmarks — all of them, one folder with subfolders or one bookmark: does the site answer and is
   // the page still there. Found ones can be deleted, or marked — the tile then shows a "doesn't work" placeholder
@@ -227,7 +228,7 @@
         {/if}
       </p>
       {#if phase === 'running'}
-        <progress max={entries.length} value={single || rechecking > 0 ? undefined : checked}></progress>
+        <ProgressBar class="link-check__bar" max={entries.length} value={single || rechecking > 0 ? undefined : checked}/>
       {/if}
     </div>
 
@@ -291,10 +292,8 @@
     line-height: 1.45;
   }
 
-  .link-check__progress progress {
-    width: 100%;
+  .link-check__progress :global(.link-check__bar) {
     margin-bottom: 12px;
-    accent-color: var(--accent);
   }
 
   .link-check__list {
@@ -307,8 +306,8 @@
     display: grid;
     grid-template-columns: auto auto minmax(0, 1fr) auto minmax(0, auto);
     align-items: center;
-    gap: 10px;
-    padding: 6px 0;
+    gap: 12px;
+    padding: 8px 0;
     border-top: 1px solid var(--border);
   }
 
@@ -377,6 +376,7 @@
   @media (max-width: 640px) {
     .link-check__item {
       grid-template-columns: auto auto minmax(0, 1fr);
+      row-gap: 4px;
     }
 
     .link-check__reason,

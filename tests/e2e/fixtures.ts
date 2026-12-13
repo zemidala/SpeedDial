@@ -134,6 +134,13 @@ export async function choose(field: Locator, option: string): Promise<void> {
     .click();
 }
 
+export async function pickColor(field: Locator, hex: string): Promise<void> {
+  await field.click();
+  const code = field.page().locator('.color-picker:popover-open').getByLabel('Код цвета');
+  await code.fill(hex);
+  await code.press('Enter');
+}
+
 /** Creates bookmarks via the API; by default — in the bookmarks bar */
 export async function seed(page: Page, items: SeedItem[], parentId = '1'): Promise<void> {
   await page.evaluate(async ({items, parentId}) => {

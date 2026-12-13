@@ -94,7 +94,7 @@
   .add-folder {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
     /* The page's own padding (base.css) frames the window; this fills the rest */
     height: 100%;
   }
@@ -117,7 +117,7 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
     min-height: 0;
     margin-top: 8px;
   }
@@ -127,7 +127,7 @@
   }
 
   .add-folder__label:not(:first-child) {
-    margin-top: 6px;
+    margin-top: 8px;
   }
 
   .add-folder__folders {

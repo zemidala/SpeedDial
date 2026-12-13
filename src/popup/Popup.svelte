@@ -84,7 +84,7 @@
 
   .popup {
     display: grid;
-    gap: 14px;
+    gap: 16px;
     padding: 16px;
   }
 
@@ -113,7 +113,7 @@
   }
 
   .popup__stat {
-    padding: 8px 10px;
+    padding: 8px 12px;
     border: 1px solid var(--border);
     border-radius: var(--radius-small);
   }

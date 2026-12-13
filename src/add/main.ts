@@ -2,8 +2,11 @@
 import {mount} from 'svelte';
 import {setLanguage} from '../lib/i18n/index.svelte';
 import {loadSettings} from '../lib/settings/storage';
+import {installTooltips} from '../lib/tooltip';
 import '../newtab/styles/index.css';
 import AddToFolder from './AddToFolder.svelte';
+
+installTooltips();
 
 const params = new URLSearchParams(location.search);
 const tab = Number(params.get('tab'));

@@ -186,7 +186,7 @@
   .import-form__modes {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     margin-bottom: 8px;
   }
 

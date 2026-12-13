@@ -81,7 +81,7 @@
   .theme-card {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
     padding: 6px;
     border: 2px solid transparent;
     border-radius: var(--radius);
@@ -106,7 +106,7 @@
   .theme-card__preview {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
     aspect-ratio: 16 / 10;
     padding: 8px;
     overflow: hidden;
@@ -119,7 +119,7 @@
     align-items: center;
     gap: 4px;
     height: 14px;
-    padding: 0 5px;
+    padding: 0 4px;
     border-radius: 4px;
   }
 
@@ -137,7 +137,7 @@
     display: grid;
     flex: 1;
     grid-template-columns: 1fr 1fr;
-    gap: 6px;
+    gap: 4px;
     min-height: 0;
   }
 

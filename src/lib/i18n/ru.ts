@@ -35,6 +35,12 @@ export const ru: Messages = {
     megabytes: (value: string) => `${value} МБ`,
   },
 
+  colorPicker: {
+    area: 'Насыщенность и яркость',
+    hue: 'Оттенок',
+    code: 'Код цвета',
+  },
+
   notice: {
     close: 'Закрыть уведомление',
     actionFailed: (action: string, error: string) => `Не удалось выполнить «${action}»: ${error}`,

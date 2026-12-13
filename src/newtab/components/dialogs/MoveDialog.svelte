@@ -89,7 +89,7 @@
   .move-form {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
   }
 
   .move-form__label {

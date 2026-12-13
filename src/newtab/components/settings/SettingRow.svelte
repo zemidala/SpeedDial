@@ -89,4 +89,12 @@
     gap: 8px;
     min-width: 0;
   }
+
+  .setting-row__control:has(> :global(.button + .button)) {
+    flex-wrap: wrap;
+  }
+
+  .setting-row__control > :global(.button) {
+    white-space: nowrap;
+  }
 </style>

@@ -5,6 +5,7 @@
   import {settings} from '../../../lib/settings/store.svelte';
   import {isDarkTheme} from '../../../lib/settings/theme';
   import {resolvePreset} from '../../../lib/themes/current';
+  import ColorPicker from '../ui/ColorPicker.svelte';
   import SettingRow from './SettingRow.svelte';
 
   let {label, hint, key}: {label: string; hint?: string; key: ColorSettingKey} = $props();
@@ -26,39 +27,15 @@
 
 <SettingRow {label} {hint} setting={key}>
   {#snippet children(id)}
-    <input
+    <ColorPicker
       {id}
-      class="color-row__picker"
-      type="color"
-      value={pickerValue}
-      oninput={(event) => settings.update({[key]: event.currentTarget.value})}
-    >
-    <span class="color-row__value">{value || t.view.colorByTheme}</span>
-    <button
-      type="button"
-      class="button"
-      disabled={isDefault}
-      onclick={() => settings.update({[key]: DEFAULT_SETTINGS[key]})}
-    >{t.common.reset}</button>
+      {value}
+      {label}
+      shown={pickerValue}
+      emptyLabel={t.view.colorByTheme}
+      resetDisabled={isDefault}
+      onchange={(hex) => settings.update({[key]: hex})}
+      onreset={() => settings.update({[key]: DEFAULT_SETTINGS[key]})}
+    />
   {/snippet}
 </SettingRow>
-
-<style>
-  .color-row__picker {
-    flex-shrink: 0;
-    width: 40px;
-    height: var(--control-height);
-    padding: 0;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-small);
-    background: none;
-    cursor: pointer;
-  }
-
-  .color-row__value {
-    flex: 1;
-    color: var(--text-muted);
-    font-family: ui-monospace, monospace;
-    font-size: 0.875rem;
-  }
-</style>

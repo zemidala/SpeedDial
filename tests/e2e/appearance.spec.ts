@@ -1,4 +1,4 @@
-import {expect, openSettings, seed, test, tile, choose} from './fixtures';
+import {expect, openSettings, seed, test, tile, choose, pickColor} from './fixtures';
 
 const LIGHT_SURFACE = 'rgb(255, 255, 255)';
 const DARK_SURFACE = 'rgb(44, 48, 57)'; // #2c3039
@@ -75,9 +75,10 @@ test('custom tile colour with readable text in the dark theme', async ({newtab})
   await newtab.emulateMedia({colorScheme: 'dark'});
   const dialog = await openSettings(newtab);
 
-  const reset = dialog.getByRole('button', {name: 'Сбросить'}).first();
-  await expect(reset).toBeDisabled();
-  await dialog.getByLabel('Цвет плитки').fill('#ffffff');
+  const field = dialog.getByRole('button', {name: 'Цвет плитки'});
+  await expect(field).toContainText('по теме');
+  await pickColor(field, '#ffffff');
+  await expect(field).toContainText('#ffffff');
 
   // Tinting is off to check the pure colour
   await dialog.getByLabel('Подкрашивать плитку цветом иконки').uncheck();
@@ -85,8 +86,12 @@ test('custom tile colour with readable text in the dark theme', async ({newtab})
   await expect(card).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(card).toHaveCSS('color', 'rgb(31, 35, 40)');
 
-  await reset.click();
+  await field.click();
+  const picker = newtab.getByRole('dialog', {name: 'Цвет плитки'});
+  await picker.getByRole('button', {name: 'Сбросить'}).click();
   await expect(card).toHaveCSS('background-color', 'rgb(44, 48, 57)');
+  await expect(picker.getByRole('button', {name: 'Сбросить'})).toBeDisabled();
+  await expect(field).toContainText('по теме');
 });
 
 test('name position: inside and outside, top and bottom', async ({newtab}) => {
@@ -241,8 +246,41 @@ test('fonts: text size, font sample, custom font, tile names', async ({newtab}) 
 test('page background: colour', async ({newtab}) => {
   const dialog = await openSettings(newtab);
   await choose(dialog.getByLabel('Фон', {exact: true}), 'color');
-  await dialog.getByLabel('Цвет фона').fill('#336699');
+  await pickColor(dialog.getByRole('button', {name: 'Цвет фона'}), '#336699');
   await expect(newtab.locator('body')).toHaveCSS('background-color', 'rgb(51, 102, 153)');
+});
+
+test('colour picker: swatches, hue and brightness from the keyboard, a wrong code is ignored', async ({newtab}) => {
+  const dialog = await openSettings(newtab);
+  await choose(dialog.getByLabel('Фон', {exact: true}), 'color');
+  const field = dialog.getByRole('button', {name: 'Цвет фона'});
+  const body = newtab.locator('body');
+  await field.click();
+  const picker = newtab.getByRole('dialog', {name: 'Цвет фона'});
+  const code = picker.getByLabel('Код цвета');
+
+  await picker.getByRole('button', {name: '#107c10'}).click();
+  await expect(body).toHaveCSS('background-color', 'rgb(16, 124, 16)');
+  await expect(picker.getByRole('button', {name: '#107c10'})).toHaveAttribute('aria-pressed', 'true');
+  await expect(code).toHaveValue('#107c10');
+
+  const hue = picker.getByRole('slider', {name: 'Оттенок'});
+  await hue.press('Home');
+  await expect(hue).toHaveAttribute('aria-valuenow', '0');
+  await expect(code).toHaveValue('#7c1010');
+
+  const area = picker.getByRole('slider', {name: 'Насыщенность и яркость'});
+  for (let step = 0; step < 10; step++) await area.press('Shift+ArrowDown');
+  await expect(code).toHaveValue('#000000');
+  await expect(body).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+
+  await code.fill('#12');
+  await expect(body).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await code.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(field).toBeFocused();
+  await expect(field).toContainText('#000000');
+  await expect(dialog).toBeVisible();
 });
 
 test('a folder tile without previews shows the folder icon', async ({newtab}) => {

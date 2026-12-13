@@ -26,6 +26,12 @@ export const en = {
     megabytes: (value: string) => `${value} MB`,
   },
 
+  colorPicker: {
+    area: 'Saturation and brightness',
+    hue: 'Hue',
+    code: 'Colour code',
+  },
+
   notice: {
     close: 'Close notification',
     actionFailed: (action: string, error: string) => `Couldn't complete “${action}”: ${error}`,

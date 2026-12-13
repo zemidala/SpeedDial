@@ -136,14 +136,14 @@
   .duplicates {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 12px;
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
   .duplicates__group {
-    padding: 10px 12px;
+    padding: 12px;
     border: 1px solid var(--border);
     border-radius: var(--radius-small);
     background: var(--field-bg);

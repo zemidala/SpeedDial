@@ -17,8 +17,11 @@ import {shelves} from '../lib/shelves.svelte';
 import {thumbnails} from '../lib/thumbnails/store.svelte';
 import {openSettingsTab} from '../lib/ui.svelte';
 import {takePendingRelease} from '../lib/whatsNew';
+import {installTooltips} from '../lib/tooltip';
 import App from './App.svelte';
 import './styles/index.css';
+
+installTooltips();
 
 const logError = (message: string) => (error: unknown) => console.error(message, error);
 

@@ -17,7 +17,10 @@ test.beforeEach(async ({context, newtab}) => {
   await expect(tile(newtab, 'Альфа')).toBeVisible();
 });
 
-const focusedTitle = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.title ?? null);
+const focusedTitle = (page: Page) => page.evaluate(() => {
+  const focused = document.activeElement as HTMLElement | null;
+  return focused ? focused.title || focused.dataset.tip || '' : null;
+});
 
 test('"/" — to search, arrow down — to tiles, Enter opens', async ({newtab}) => {
   await newtab.locator('main').click({position: {x: 5, y: 5}});

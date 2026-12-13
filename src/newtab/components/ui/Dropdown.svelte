@@ -1,5 +1,6 @@
 <script lang="ts">
   import {tick} from 'svelte';
+  import {anchoredPopup} from './anchoredPopup';
   import Icon from './Icon.svelte';
   import OptionList, {type ListOption} from './OptionList.svelte';
 
@@ -18,8 +19,6 @@
     onchange: (value: string) => void;
   } = $props();
 
-  const GAP = 4;
-  const EDGE = 8;
   const MAX_HEIGHT = 360;
 
   let open = $state(false);
@@ -27,55 +26,25 @@
   let popup: HTMLDivElement;
   let list = $state<OptionList>();
   const popupId = $props.id();
+  const anchored = anchoredPopup(() => field, () => popup, () => hide(false), MAX_HEIGHT);
 
   const selected = $derived(options.find((option) => option.value === value));
   const name = $derived(label ?? (id ? document.querySelector(`label[for="${id}"]`)?.textContent?.trim() : undefined) ?? '');
 
-  function place() {
-    const box = field.getBoundingClientRect();
-    const viewport = document.documentElement;
-    const below = viewport.clientHeight - box.bottom - GAP - EDGE;
-    const above = box.top - GAP - EDGE;
-    popup.style.minWidth = `${box.width}px`;
-    popup.style.maxWidth = `${viewport.clientWidth - 2 * EDGE}px`;
-    popup.style.maxHeight = `${Math.min(MAX_HEIGHT, Math.max(below, above))}px`;
-    const height = popup.offsetHeight;
-    const upwards = height > below && above > below;
-    popup.style.top = `${upwards ? box.top - GAP - height : box.bottom + GAP}px`;
-    popup.style.left = `${Math.max(EDGE, Math.min(box.left, viewport.clientWidth - EDGE - popup.offsetWidth))}px`;
-  }
-
   async function show() {
     if (open || disabled) return;
     open = true;
-    popup.showPopover();
+    anchored.open();
     await tick();
-    place();
+    anchored.place();
     list?.focus();
-    addEventListener('pointerdown', onOutside, true);
-    addEventListener('scroll', onScroll, true);
-    addEventListener('resize', hideAndKeepFocus);
   }
 
   function hide(returnFocus: boolean) {
     if (!open) return;
     open = false;
-    popup.hidePopover();
-    removeEventListener('pointerdown', onOutside, true);
-    removeEventListener('scroll', onScroll, true);
-    removeEventListener('resize', hideAndKeepFocus);
+    anchored.close();
     if (returnFocus) field.focus();
-  }
-
-  const hideAndKeepFocus = () => hide(false);
-
-  function onOutside(event: PointerEvent) {
-    const target = event.target as Node;
-    if (!popup.contains(target) && !field.contains(target)) hide(false);
-  }
-
-  function onScroll(event: Event) {
-    if (!popup.contains(event.target as Node)) place();
   }
 
   function onfocusout(event: FocusEvent) {

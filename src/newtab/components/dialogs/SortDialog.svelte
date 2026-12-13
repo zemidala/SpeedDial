@@ -66,11 +66,11 @@
   .sort-form {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
   }
 
   .sort-form__label {
-    margin-top: 6px;
+    margin-top: 12px;
     color: var(--text-muted);
     font-size: 0.875rem;
   }

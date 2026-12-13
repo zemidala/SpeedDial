@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {analyzePixels, effectiveResolution, hashColor, meanDifference, parseHex, readableTextColor} from './color';
+import {analyzePixels, effectiveResolution, hashColor, hexToHsv, hsvToHex, meanDifference, normalizeHex, parseHex, readableTextColor} from './color';
 
 type Rgba = [number, number, number, number];
 
@@ -124,5 +124,28 @@ describe('hashColor', () => {
     expect(hashColor('github.com')).toBe(hashColor('github.com'));
     expect(hashColor('github.com')).not.toBe(hashColor('youtube.com'));
     expect(hashColor('github.com')).toMatch(/^hsl\(\d+ 55% 48%\)$/);
+  });
+});
+
+describe('colour picker conversions', () => {
+  it('reads short and long codes, with or without #', () => {
+    expect(normalizeHex('#1D4DFF')).toBe('#1d4dff');
+    expect(normalizeHex('f60')).toBe('#ff6600');
+    expect(normalizeHex(' #abc ')).toBe('#aabbcc');
+    expect(normalizeHex('#12345')).toBeNull();
+    expect(normalizeHex('blue')).toBeNull();
+  });
+
+  it('HSV round trip keeps the colour', () => {
+    for (const hex of ['#000000', '#ffffff', '#ff0000', '#00ff00', '#0000ff', '#1d4dff', '#ff6a14', '#808080', '#c19c00']) {
+      expect(hsvToHex(hexToHsv(hex))).toBe(hex);
+    }
+  });
+
+  it('hue, saturation and brightness of known colours', () => {
+    expect(hexToHsv('#ff0000')).toEqual({h: 0, s: 1, v: 1});
+    expect(hexToHsv('#00ff00')).toEqual({h: 120, s: 1, v: 1});
+    expect(hexToHsv('#000000')).toEqual({h: 0, s: 0, v: 0});
+    expect(hsvToHex({h: 240, s: 1, v: 1})).toBe('#0000ff');
   });
 });
