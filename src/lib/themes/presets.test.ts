@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {apcaContrast, contrastRatio, parseHex} from '../color';
+import {apcaContrast, contrastRatio, mixColors, parseHex} from '../color';
+import {withDimming} from './current';
 import {customPreset, dimLightPalette, paletteCss, type ThemePalette} from './palette';
 import {THEME_PRESETS} from './presets';
 
@@ -64,7 +65,6 @@ describe('custom colours', () => {
 });
 
 describe('filled controls in the dark theme (theme.css --accent-fill, --danger-fill)', () => {
-  // color-mix(in oklab, colour N%, #000): every OKLab coordinate scaled by N
   const darken = (hex: string, keep: number): number[] => {
     const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     const gamma = (c: number) => (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055);
@@ -82,13 +82,42 @@ describe('filled controls in the dark theme (theme.css --accent-fill, --danger-f
   const accents = ['#ff0000', '#ffd700', '#00ff00', '#1e90ff', '#8a2be2', '#cccccc', '#111111', '#ff69b4'];
   const palettes = [
     ...THEME_PRESETS.map((preset) => [preset.name, preset.dark] as const),
-    ...accents.map((accent) => [`свой ${accent}`, customPreset(accent, '#3366ff').dark] as const),
+    ...accents.map((accent) => [`custom ${accent}`, customPreset(accent, '#3366ff').dark] as const),
   ];
 
-  it.each(palettes)('%s — белый текст на заливке не ниже Lc 75', (_name, palette) => {
+  it.each(palettes)('%s: white text on the fill at least Lc 75', (_name, palette) => {
     for (const colour of [palette.accent, palette.danger]) {
       expect(lc(darken(colour, 0.6))).toBeGreaterThanOrEqual(75);
       expect(lc(darken(colour, 0.55))).toBeGreaterThanOrEqual(75);
+    }
+  });
+});
+
+describe('text on the resolved palette (APCA)', () => {
+  const lc = (text: string, background: string) => Math.abs(apcaContrast(parseHex(text)!, parseHex(background)!));
+  const presets = [
+    ...THEME_PRESETS,
+    ...['#ffd700', '#00ff00', '#cccccc', '#111111'].map((accent) => customPreset(accent, '#3366ff')),
+  ];
+  const cases = presets.flatMap((preset) => [0, 5, 10, 15].map((dimming) => [preset.name, dimming, preset] as const));
+
+  it.each(cases)('%s, softening %s%%: text and secondary text at least Lc 75', (_name, dimming, preset) => {
+    const resolved = withDimming(preset, dimming);
+    for (const [palette, dark] of [[resolved.light, false], [resolved.dark, true]] as const) {
+      const panels = [palette.surface, palette.surfaceMuted, palette.tile];
+      if (dark) panels.push(mixColors(palette.surface, '#ffffff', 0.04));
+      for (const panel of panels) {
+        expect(lc(palette.text, panel)).toBeGreaterThanOrEqual(75);
+        expect(lc(palette.textMuted, panel)).toBeGreaterThanOrEqual(75);
+      }
+    }
+  });
+
+  it('secondary text stays distinct from the main text', () => {
+    for (const preset of THEME_PRESETS) {
+      const resolved = withDimming(preset, 10);
+      expect(resolved.light.textMuted).not.toBe(resolved.light.text);
+      expect(resolved.dark.textMuted).not.toBe(resolved.dark.text);
     }
   });
 });

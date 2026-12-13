@@ -259,6 +259,22 @@ export function ensureContrast(color: string, background: string, minRatio: numb
   return target;
 }
 
+export function ensureApca(color: string, backgrounds: string[], minLc: number, target: string): string {
+  const passes = (candidate: string) => {
+    const text = parseHex(candidate);
+    return !!text && backgrounds.every((background) => {
+      const rgb = parseHex(background);
+      return !rgb || Math.abs(apcaContrast(text, rgb)) >= minLc;
+    });
+  };
+  if (passes(color)) return color;
+  for (let step = 1; step <= 40; step++) {
+    const candidate = mixColors(color, target, step / 40);
+    if (passes(candidate)) return candidate;
+  }
+  return target;
+}
+
 /** A stable pleasant colour from a string — for the letter placeholder */
 export function hashColor(text: string): string {
   let hash = 0;

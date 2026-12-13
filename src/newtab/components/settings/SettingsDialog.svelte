@@ -132,7 +132,7 @@
     border: 1px solid transparent;
     border-radius: 8px;
     background: none;
-    color: var(--text-muted);
+    color: var(--text);
     font-weight: 600;
     cursor: pointer;
     transition: background-color 0.15s, color 0.15s, box-shadow 0.15s;

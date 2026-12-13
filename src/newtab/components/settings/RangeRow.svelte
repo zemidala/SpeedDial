@@ -28,7 +28,7 @@
 <style>
   .range-row__value {
     min-width: 48px;
-    color: var(--text-muted);
+    color: var(--text);
     font-variant-numeric: tabular-nums;
     text-align: right;
   }

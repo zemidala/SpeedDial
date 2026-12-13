@@ -1,5 +1,5 @@
 // Themes: a set of colours for light or dark mode and turning them into CSS variables
-import {ensureContrast, mixColors} from '../color';
+import {ensureApca, ensureContrast, mixColors} from '../color';
 
 /** Colours of one mode. All except border, shadow, shadowRaised and cell are #rrggbb */
 export interface ThemePalette {
@@ -118,6 +118,21 @@ export function dimLightPalette(palette: ThemePalette, amount: number): ThemePal
     accentHover: accent === palette.accent ? palette.accentHover : mixColors(accent, '#000000', 0.15),
     danger: readableOnAll(palette.danger, [backgrounds.surface]),
   };
+}
+
+const TEXT_LC = 85;
+const MUTED_LC = 75;
+
+export function readablePalette(palette: ThemePalette, dark: boolean): ThemePalette {
+  const panels = [palette.surface, palette.surfaceMuted, palette.tile];
+  if (dark) panels.push(...[0.04, 0.1].map((amount) => mixColors(palette.surface, '#ffffff', amount)));
+  const text = ensureApca(
+    palette.text,
+    [...panels, palette.surfaceHover, palette.folder, palette.pageFrom, palette.pageTo],
+    TEXT_LC,
+    dark ? '#ffffff' : '#000000',
+  );
+  return {...palette, text, textMuted: ensureApca(palette.textMuted, panels, MUTED_LC, text)};
 }
 
 /**

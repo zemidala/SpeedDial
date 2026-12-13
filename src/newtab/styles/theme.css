@@ -63,13 +63,11 @@
 
 :root {
   --accent-ink: light-dark(
-    color-mix(in oklab, var(--accent), #000 25%),
-    color-mix(in oklab, var(--accent), #fff 55%)
+    color-mix(in oklab, var(--accent), #000 35%),
+    color-mix(in oklab, var(--accent), #fff 65%)
   );
 }
 
-/* Filled controls with text (main and danger buttons, badges). In the dark theme the accent is light, so dark text
-   on it stays below APCA Lc 75: the fill is a darker accent with white text instead (as in nfqws2-ui) */
 :root {
   --accent-fill: light-dark(var(--accent), color-mix(in oklab, var(--accent) 60%, #000));
   --accent-fill-hover: light-dark(var(--accent-hover), color-mix(in oklab, var(--accent) 55%, #000));

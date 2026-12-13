@@ -276,7 +276,7 @@ const ENUMS: Partial<Record<keyof Settings, readonly string[]>> = {
 export const RANGES = {
   columns: {min: 1, max: 12, step: 1},
   containerWidth: {min: 40, max: 100, step: 1},
-  lightDimming: {min: 0, max: 30, step: 5},
+  lightDimming: {min: 0, max: 15, step: 5},
   backgroundBlur: {min: 0, max: 20, step: 1},
   backgroundDim: {min: 0, max: 70, step: 5},
   iconScale: {min: 20, max: 100, step: 5},

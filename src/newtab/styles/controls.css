@@ -102,14 +102,18 @@
   transition: background-color 0.15s, color 0.15s;
 }
 
+.tool-button:has(.tool-button__text) {
+  color: var(--text);
+}
+
 .tool-button:hover {
   background: color-mix(in oklab, var(--text) 8%, transparent);
   color: var(--text);
 }
 
 .tool-button:has(:checked) {
-  background: color-mix(in oklab, var(--accent) 16%, transparent);
-  color: var(--accent-ink);
+  background: var(--accent-fill);
+  color: var(--accent-fill-text);
 }
 
 .tool-button:has(:focus-visible) {

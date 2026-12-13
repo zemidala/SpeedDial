@@ -84,7 +84,7 @@
   .font-row__sample {
     margin-top: -4px;
     margin-bottom: 12px;
-    color: var(--text-muted);
+    color: var(--text);
     font-size: 1rem;
     line-height: 1.4;
     text-box: trim-both cap alphabetic;
