@@ -175,7 +175,10 @@ export async function waitForTileAnimations(page: Page) {
  * only on mouse moves and cancels the drop without a fresh dragover, so the mouse is wiggled before releasing
  */
 export async function dropAt(page: Page, x: number, y: number) {
-  for (const dx of [2, 1, 0]) await page.mouse.move(x + dx, y);
+  for (const dx of [2, 1, 0]) {
+    await page.mouse.move(x + dx, y);
+    await page.waitForTimeout(100);
+  }
   await page.mouse.up();
 }
 
