@@ -74,6 +74,19 @@ export function idbDelete(storeName: StoreName, key: string): Promise<void> {
   return run(storeName, 'readwrite', (store) => store.delete(key));
 }
 
+export function idbUpdateAll<T>(storeName: StoreName, change: (value: T) => T): Promise<unknown> {
+  return run(storeName, 'readwrite', (store) => {
+    const request = store.openCursor();
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (!cursor) return;
+      cursor.update(change(cursor.value as T));
+      cursor.continue();
+    };
+    return request;
+  });
+}
+
 export function idbClear(storeName: StoreName): Promise<void> {
   return run(storeName, 'readwrite', (store) => store.clear());
 }

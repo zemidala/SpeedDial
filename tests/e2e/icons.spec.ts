@@ -377,6 +377,42 @@ test('a site that didn\'t answer is asked again; "Load again" fetches every icon
   await expect(tile(newtab, 'Later').locator('.site-icon__image')).toHaveAttribute('src', /^blob:/);
 });
 
+test('"Load again" keeps the stored icons while their sites don\'t answer', async ({context, newtab}) => {
+  await serveSite(context, 'https://kept.example', {
+    '/': {type: 'text/html', body: '<link rel="apple-touch-icon" href="/touch.png">'},
+    '/touch.png': {type: 'image/png', body: await makePng(newtab, 180, '#3060d0')},
+  });
+  await enableSiteIcons(context, newtab);
+  await seed(newtab, [{title: 'Kept', url: 'https://kept.example/'}]);
+  const readCache = (key: string) => newtab.evaluate((key) => new Promise((resolve) => {
+    const request = indexedDB.open('speeddial');
+    request.onsuccess = () => {
+      const get = request.result.transaction('icons').objectStore('icons').get(key);
+      get.onsuccess = () => resolve(get.result
+        ? {size: get.result.blob ? get.result.size : 0, retrySoon: get.result.retrySoon ?? false, outdated: get.result.fetchedAt === 0}
+        : null);
+    };
+  }), key);
+  await expect.poll(() => readCache('https://kept.example')).toEqual({size: 180, retrySoon: false, outdated: false});
+  // An icon of a site that isn't on screen
+  await newtab.evaluate(() => new Promise<void>((resolve) => {
+    const request = indexedDB.open('speeddial');
+    request.onsuccess = () => {
+      const transaction = request.result.transaction('icons', 'readwrite');
+      transaction.objectStore('icons').put({blob: new Blob(['x']), size: 96, fetchedAt: Date.now()}, 'https://away.example');
+      transaction.oncomplete = () => resolve();
+    };
+  }));
+
+  await context.unroute('https://kept.example/**');
+  await context.route('https://kept.example/**', (route) => route.abort('connectionrefused'));
+  const dialog = await openSettings(newtab);
+  await dialog.getByRole('button', {name: 'Загрузить заново'}).click();
+  await expect.poll(() => readCache('https://kept.example')).toEqual({size: 180, retrySoon: true, outdated: false});
+  expect(await readCache('https://away.example')).toEqual({size: 96, retrySoon: false, outdated: true});
+  await expect(tile(newtab, 'Kept').locator('.site-icon__image')).toHaveAttribute('src', /^blob:/);
+});
+
 test('a worse icon taken because the best one didn\'t download is only a stand-in', async ({context, newtab}) => {
   let busy = true;
   await context.route('https://busy.example/**', async (route) => {

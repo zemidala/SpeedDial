@@ -48,6 +48,18 @@ describe('stored site icons', () => {
     expect(entry.size).toBe(57);
   });
 
+  it('a site that never answers at all is asked less and less often, but at least daily', () => {
+    let entry: CachedSiteIcon | undefined;
+    const waits: number[] = [];
+    for (let i = 0; i < 8; i++) {
+      entry = updateStoredIcon(entry, {icon: null, final: false}, i).entry;
+      waits.push(storedIconTtl(entry));
+    }
+    expect(waits.slice(0, 3)).toEqual([RETRY_SOON_TTL, RETRY_SOON_TTL * 2, RETRY_SOON_TTL * 4]);
+    expect(waits.at(-1)).toBe(RETRY_SOON_TTL * 24);
+    expect(storedIconTtl(updateStoredIcon(entry, {icon: icon(57), final: false}, 9).entry)).toBe(RETRY_SOON_TTL);
+  });
+
   it('without an icon: soon after a failure, in a week when the site has none', () => {
     const none = {blob: null, size: 0, fetchedAt: 0};
     expect(storedIconTtl({...none, retrySoon: true})).toBe(RETRY_SOON_TTL);

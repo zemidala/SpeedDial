@@ -123,4 +123,10 @@
       margin-top: 8px;
     }
   }
+
+  @media (max-width: 361px) {
+    .services-menu__popup {
+      grid-template-columns: repeat(3, 80px);
+    }
+  }
 </style>

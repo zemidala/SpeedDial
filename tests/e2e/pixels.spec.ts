@@ -33,6 +33,21 @@ for (const iconStyle of ['plate', 'fill', 'smart']) {
   });
 }
 
+test('the services menu fits a narrow window and sits on whole pixels', async ({newtab}) => {
+  for (const width of [320, 360, 361, 362, 420, 560, 561, 1366]) {
+    await newtab.setViewportSize({width, height: 700});
+    await newtab.reload();
+    await newtab.getByRole('button', {name: 'Сервисы'}).click();
+    const menu = newtab.getByRole('navigation', {name: 'Сервисы'});
+    await expect(menu.getByRole('link').first()).toBeVisible();
+    expect(await menu.evaluate((el) => [el, ...el.querySelectorAll('a')].flatMap((item) => {
+      const box = item.getBoundingClientRect();
+      const whole = [box.left, box.top, box.width, box.height].every((side) => Math.abs(side - Math.round(side)) <= 0.02);
+      return whole && box.left >= 8 && box.right <= innerWidth ? [] : [`${item.className} ${box.left} ${box.right} ${box.top} ${box.height}`];
+    })), `${width}`).toEqual([]);
+  }
+});
+
 test('the settings window sits on whole pixels, its spacing and heights are multiples of 4', async ({newtab}) => {
   const dialog = await openSettings(newtab);
   for (const [width, height] of [[1440, 900], [1367, 901], [801, 851]]) {

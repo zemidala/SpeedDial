@@ -4,7 +4,7 @@ import {extractLargestIcoImage, isIco} from './ico';
 import {VECTOR_SIZE} from './iconCandidates';
 import {type CachedSiteIcon, storedIconTtl, updateStoredIcon} from './storedIcon';
 import {analyzeLayout, cutOutBackground, type IconLayout} from './iconLayout';
-import {idbClear, idbDelete, idbGet, idbSet} from './idb';
+import {idbClear, idbDelete, idbGet, idbSet, idbUpdateAll} from './idb';
 import {buildLogoUrl, logoTemplate, UNKNOWN_SITE_URL} from './logoServices';
 import {permissions} from './permissions.svelte';
 import {settings} from './settings/store.svelte';
@@ -427,9 +427,9 @@ class IconsStore {
     this.reloadAll();
   }
 
-  /** "Load site icons again": everything stored is forgotten; icons on screen are asked for anew without flicker */
+  /** "Load site icons again": everything stored is outdated, but stays until the site answers */
   async refetchSiteIcons(): Promise<void> {
-    await idbClear('icons');
+    await idbUpdateAll<CachedSiteIcon>('icons', (stored) => ({...stored, fetchedAt: 0}));
     for (const entry of this.#entries.values()) void entry.refetch();
   }
 
