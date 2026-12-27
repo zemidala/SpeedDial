@@ -19,7 +19,7 @@
   const url = $derived(bookmark.url ?? '');
   const icon = $derived(icons.get(url));
   const thumbnail = $derived(thumbnails.get(bookmark.id));
-  const {iconStyle, iconTint, showTitleIcons, openInNewTab} = $derived(settings.current);
+  const {iconStyle, iconTint, showTitleIcons, openInNewTab, titlePosition} = $derived(settings.current);
 
   const broken = $derived(brokenLinks.get(bookmark.id));
   // The name, the description (if there is one) and why the link doesn't work (if marked)
@@ -81,7 +81,7 @@
   {/snippet}
   {#snippet label()}
     {#if showTitleIcons}
-      <SiteIcon entry={icon} appearance="mini"/>
+      <SiteIcon entry={icon} appearance="mini" surface={titlePosition.endsWith('-inside') ? 'tile' : 'page'}/>
     {/if}
     <span class="tile__title-text">{bookmark.title || displayHost(url)}</span>
   {/snippet}

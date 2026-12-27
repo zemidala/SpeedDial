@@ -83,11 +83,11 @@
 
   .font-row__sample {
     margin-top: -4px;
-    margin-bottom: 12px;
+    margin-bottom: 8px;
     color: var(--text);
     font-size: 1rem;
     line-height: 1.4;
-    text-box: trim-both cap alphabetic;
+    line-height: round(1.4em, 4px);
   }
 
   .font-row__actions {

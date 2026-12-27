@@ -62,6 +62,10 @@
     right: 0;
     display: grid;
     grid-template-columns: repeat(3, 96px);
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--text) 30%, transparent) transparent;
     gap: 4px;
     padding: 12px;
     border: 1px solid var(--border);
@@ -77,8 +81,8 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 6px;
-    padding: 10px 4px;
+    gap: 8px;
+    padding: 12px 4px;
     border-radius: var(--radius-small);
     color: var(--text);
     font-size: 0.75rem;
@@ -103,5 +107,20 @@
     grid-column: 1 / -1;
     margin: 0;
     color: var(--text-muted);
+  }
+
+  @media (max-width: 560px) {
+    .services-menu {
+      position: static;
+    }
+
+    .services-menu__popup {
+      position: fixed;
+      top: auto;
+      right: 20px;
+      z-index: 800;
+      max-height: max(120px, calc(100vh - 160px));
+      margin-top: 8px;
+    }
   }
 </style>

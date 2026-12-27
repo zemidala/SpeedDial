@@ -290,6 +290,7 @@
   .link-check__text {
     margin: 0 0 12px;
     line-height: 1.45;
+    line-height: round(1.45em, 4px);
   }
 
   .link-check__progress :global(.link-check__bar) {
@@ -304,7 +305,7 @@
 
   .link-check__item {
     display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr) auto minmax(0, auto);
+    grid-template-columns: auto auto minmax(0, 1fr) auto fit-content(220px);
     align-items: center;
     gap: 12px;
     padding: 8px 0;
@@ -345,10 +346,11 @@
 
   .link-check__folder {
     overflow: hidden;
-    max-width: 220px;
-    padding: 1px 8px;
+    width: calc-size(max-content, round(up, size, 4px));
+    max-width: min(100%, 220px);
+    padding: 0 8px;
     border: 0;
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface-hover);
     color: var(--text);
     font-size: 0.75rem;

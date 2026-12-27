@@ -197,10 +197,6 @@
     cursor: pointer;
   }
 
-  .import-form__mode input {
-    margin-top: 1px;
-  }
-
   .import-form__mode-label {
     display: block;
     font-weight: 600;
@@ -209,6 +205,7 @@
   .import-form__summary {
     margin: 0 0 8px;
     line-height: 1.45;
+    line-height: round(1.45em, 4px);
   }
 
   .import-form__muted {
@@ -226,7 +223,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-top: 6px;
+    margin-top: 8px;
     cursor: pointer;
   }
 

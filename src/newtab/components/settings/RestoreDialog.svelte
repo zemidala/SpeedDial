@@ -67,7 +67,7 @@
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    padding: 10px 12px;
+    padding: 12px;
     border: 1px solid var(--border);
     border-radius: var(--radius-small);
     cursor: pointer;
@@ -77,10 +77,6 @@
     border-color: var(--accent);
   }
 
-  .restore-dialog__option input {
-    margin-top: 1px;
-  }
-
   .restore-dialog__label {
     display: block;
     font-weight: 600;
@@ -88,7 +84,6 @@
 
   .restore-dialog__hint {
     display: block;
-    margin-top: 2px;
     color: var(--text-muted);
     font-size: 0.8125rem;
   }

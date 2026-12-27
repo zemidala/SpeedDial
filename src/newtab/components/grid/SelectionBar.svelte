@@ -47,7 +47,7 @@
     title={t.selection.clear}
     onclick={() => selection.clear()}
   >
-    <Icon name="close" size={18}/>
+    <Icon name="close" size={20}/>
   </button>
 </div>
 
@@ -56,25 +56,29 @@
     position: fixed;
     /* Above the shelves pinned to the bottom (VirtualShelves sets their height) */
     bottom: calc(16px + var(--shelves-height, 0px));
-    left: 50%;
+    right: 0;
+    right: mod(100vw, 2px);
+    left: 0;
     z-index: 900;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    /* With left: 50% the default width is only half the window; size it by content instead */
     width: max-content;
+    width: calc-size(max-content, round(up, size, 4px));
     max-width: calc(100vw - 32px);
-    padding: 8px 8px 8px 16px;
+    max-width: calc(round(down, 100vw, 4px) - 32px);
+    margin: 0 auto;
+    padding: 12px 12px 12px 16px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
     box-shadow: var(--shadow-raised);
-    transform: translateX(-50%);
   }
 
   .selection-bar__count {
+    width: calc-size(auto, round(up, size, 4px));
     margin-right: 4px;
     font-weight: 600;
     white-space: nowrap;

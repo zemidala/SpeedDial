@@ -5,13 +5,24 @@
   justify-content: center;
   gap: 8px;
   min-height: var(--control-height);
-  padding: 4px 16px;
+  padding: 3px 16px;
   border: 1px solid var(--field-border);
   border-radius: var(--radius-small);
   background: var(--field-bg);
   color: inherit;
   text-decoration: none;
   cursor: pointer;
+}
+
+@supports (width: calc-size(auto, round(up, size, 4px))) {
+  .button {
+    width: calc-size(auto, round(up, size, 4px));
+  }
+
+  .button:has(> .icon) {
+    justify-content: flex-start;
+    width: calc-size(auto, round(up, size, 2px));
+  }
 }
 
 .button:hover {
@@ -79,7 +90,7 @@
 
 .toolbar__group {
   display: inline-flex;
-  gap: 2px;
+  gap: 4px;
 }
 
 .toolbar__separator {
@@ -138,13 +149,7 @@
 .tool-button__text {
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 1rem;
-  line-height: 1;
-  text-box: trim-both cap alphabetic;
-}
-
-.tool-button:has(.tool-button__text) {
-  align-items: flex-end;
-  padding-bottom: 10px;
+  line-height: 20px;
 }
 
 .tool-button__text--bold {
@@ -181,6 +186,7 @@
 
 .textarea {
   min-height: 96px;
+  padding-block: 7px;
   resize: vertical;
   font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
   font-size: 0.8125rem;
@@ -207,10 +213,10 @@
 }
 
 .range::-webkit-slider-thumb {
-  width: 16px;
-  height: 16px;
-  margin-top: -6px;
-  border: 1.5px solid var(--accent-fill);
+  width: 20px;
+  height: 20px;
+  margin-top: -8px;
+  border: 2px solid var(--accent-fill);
   border-radius: 50%;
   background: var(--surface);
   transition: border-width 0.15s;
@@ -218,7 +224,7 @@
 }
 
 .range:hover::-webkit-slider-thumb {
-  border-width: 2.5px;
+  border-width: 3px;
 }
 
 .range:focus-visible {
@@ -273,10 +279,10 @@
   display: inline-grid;
   flex-shrink: 0;
   place-content: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   margin: 0;
-  border: 1.5px solid var(--text-muted);
+  border: 1px solid var(--text-muted);
   border-radius: 4px;
   background: var(--field-bg);
   cursor: pointer;
@@ -303,8 +309,8 @@
 }
 
 .check[type='checkbox']:checked::after {
-  width: 5px;
-  height: 10px;
+  width: 6px;
+  height: 12px;
   border: solid var(--accent-fill-text);
   border-width: 0 2px 2px 0;
   content: '';
@@ -365,7 +371,7 @@
   position: relative;
   width: 36px;
   height: 20px;
-  border-radius: 10px;
+  border-radius: 12px;
   /* Off — clearly grey in any theme, not the panel colour */
   background: light-dark(
     color-mix(in oklab, var(--text) 18%, var(--surface)),

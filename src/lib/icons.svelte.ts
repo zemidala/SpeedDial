@@ -2,6 +2,7 @@ import {MediaQuery} from 'svelte/reactivity';
 import {analyzePixels, effectiveResolution, meanDifference} from './color';
 import {extractLargestIcoImage, isIco} from './ico';
 import {VECTOR_SIZE} from './iconCandidates';
+import {type CachedSiteIcon, storedIconTtl, updateStoredIcon} from './storedIcon';
 import {analyzeLayout, cutOutBackground, type IconLayout} from './iconLayout';
 import {idbClear, idbDelete, idbGet, idbSet} from './idb';
 import {buildLogoUrl, logoTemplate, UNKNOWN_SITE_URL} from './logoServices';
@@ -19,6 +20,7 @@ export interface IconInfo {
   /** Real image resolution in pixels (upscaled images — by their original size); SVG — VECTOR_SIZE */
   size: number;
   source: IconSource;
+  vector: boolean;
   /** Main colour of the icon; null if the pixels can't be read */
   color: string | null;
   /** Colour of the icon's edges — for seamlessly filling the area around it */
@@ -27,16 +29,9 @@ export interface IconInfo {
   fullBleed: boolean;
   /** A black logo on a transparent background — drawn light where it'd sit on a dark tile */
   darkMonochrome: boolean;
+  lightMonochrome: boolean;
   /** How the icon fills a tile in the "by the logo" style; null if the pixels can't be read */
   layout: IconLayout | null;
-}
-
-interface CachedSiteIcon {
-  blob: Blob | null; // null — the site has nothing better than the regular favicon
-  size: number;
-  fetchedAt: number;
-  /** Only a stand-in: the site didn't answer, or a better icon didn't download in time — asked again soon */
-  retrySoon?: boolean;
 }
 
 const BROWSER_ICON_SIZE = 64;
@@ -46,10 +41,6 @@ const LAYOUT_SIZE = 64; // …and to 64×64 to see its shape and drawing for the
 const CUTOUT_MIN_SIZE = 128;
 const CUTOUT_MAX_SIZE = 512;
 const MAX_RESOLUTION_CHECK = 256; // Upscaled images larger than this don't occur, and the check costs more
-const DAY = 24 * 60 * 60 * 1000;
-const SITE_ICON_TTL = 30 * DAY;
-const MISSING_ICON_TTL = 7 * DAY;
-const RETRY_SOON_TTL = 60 * 60 * 1000;
 const DEFAULT_ICON_THRESHOLD = 4; // Average pixel difference at which an icon equals the "no icon" placeholder
 const SOURCE_CHANGE_DELAY = 800;
 
@@ -102,7 +93,7 @@ async function analyze(src: string, source: IconSource, {vector = false, placeho
     const pixels = samplePixels(img);
     if (placeholder && meanDifference(pixels, placeholder) < DEFAULT_ICON_THRESHOLD) return null;
     const size = vector ? VECTOR_SIZE : measureResolution(img);
-    return {src, size, source, ...analyzePixels(pixels, SAMPLE_SIZE, SAMPLE_SIZE), layout: layoutOf(img)};
+    return {src, size, source, vector, ...analyzePixels(pixels, SAMPLE_SIZE, SAMPLE_SIZE), layout: layoutOf(img)};
   } catch {
     return null;
   }
@@ -171,7 +162,7 @@ async function loadExternalIcon(logoUrl: string, placeholderUrl: string | null):
     try {
       const img = await loadImage(logoUrl);
       const size = Math.min(img.naturalWidth, img.naturalHeight, BROWSER_ICON_SIZE);
-      return {src: logoUrl, size, source: 'external', color: null, edgeColor: null, fullBleed: false, darkMonochrome: false, layout: null};
+      return {src: logoUrl, size, source: 'external', vector: false, color: null, edgeColor: null, fullBleed: false, darkMonochrome: false, lightMonochrome: false, layout: null};
     } catch {
       return null;
     }
@@ -248,19 +239,13 @@ export class IconEntry {
 
     // 4. Fresh site icon if the cache is stale
     if (!useSiteIcons) return;
-    const ttl = cached?.blob ? SITE_ICON_TTL : cached?.retrySoon ? RETRY_SOON_TTL : MISSING_ICON_TTL;
-    if (cached && Date.now() - cached.fetchedAt < ttl) return;
+    if (cached && Date.now() - cached.fetchedAt < storedIconTtl(cached)) return;
 
-    const {icon, final} = await queued(() => fetchSiteIcon(this.pageUrl));
+    const answer = await queued(() => fetchSiteIcon(this.pageUrl));
     if (!isCurrent()) return;
-    const entry: CachedSiteIcon = {
-      blob: icon?.blob ?? null,
-      size: icon?.size ?? 0,
-      fetchedAt: Date.now(),
-      ...(final ? {} : {retrySoon: true}),
-    };
+    const {entry, kept} = updateStoredIcon(cached, answer, Date.now());
     await idbSet('icons', this.key, entry).catch((error) => console.error('Failed to cache icon', error));
-    if (icon) await this.#offerSiteIcon(icon.blob, isCurrent);
+    if (entry.blob && !kept) await this.#offerSiteIcon(entry.blob, isCurrent);
   }
 
   /** Loads the icon anew; resolves once every source has been tried, including the site itself */
@@ -273,24 +258,21 @@ export class IconEntry {
 
   /**
    * Asks the site for its icon again, ignoring the stored one. The current icon stays until the answer comes,
-   * so tiles don't drop to small browser icons meanwhile; the answer replaces it even if it's smaller
+   * so tiles don't drop to small browser icons meanwhile; a complete answer replaces it even if it's smaller
    */
   async refetch(): Promise<void> {
     if (!isWebUrl(this.pageUrl) || !icons.siteIconsEnabled) return this.reload();
     const generation = ++this.#generation;
     const isCurrent = () => generation === this.#generation;
-    const {icon, final} = await queued(() => fetchSiteIcon(this.pageUrl));
+    const answer = await queued(() => fetchSiteIcon(this.pageUrl));
     if (!isCurrent()) return;
-    const entry: CachedSiteIcon = {
-      blob: icon?.blob ?? null,
-      size: icon?.size ?? 0,
-      fetchedAt: Date.now(),
-      ...(final ? {} : {retrySoon: true}),
-    };
+    const stored = await idbGet<CachedSiteIcon>('icons', this.key).catch(() => undefined);
+    if (!isCurrent()) return;
+    const {entry} = updateStoredIcon(stored, answer, Date.now());
     await idbSet('icons', this.key, entry).catch((error) => console.error('Failed to cache icon', error));
     // No site icon (any more): the usual sources, from the service or the browser
-    if (!icon) return this.reload();
-    await this.#offerSiteIcon(icon.blob, isCurrent, true);
+    if (!entry.blob) return this.reload();
+    await this.#offerSiteIcon(entry.blob, isCurrent, true);
   }
 
   /** The site icon replaces the current one if it's not worse in quality (or always, when asked for anew) */

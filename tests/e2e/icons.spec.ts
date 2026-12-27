@@ -62,6 +62,20 @@ test('the largest image from an .ico', async ({context, newtab}) => {
   expect(await image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(256);
 });
 
+test('a small app icon gives way to a larger one the site also has', async ({context, newtab}) => {
+  await serveSite(context, 'https://both.example', {
+    '/': {type: 'text/html', body: '<link rel="icon" href="/static/site.ico">'},
+    '/apple-touch-icon.png': {type: 'image/png', body: await makePng(newtab, 57, '#a01010')},
+    '/static/site.ico': {type: 'image/x-icon', body: makeIco(await makePng(newtab, 256, '#10a010'), 256)},
+  });
+  await enableSiteIcons(context, newtab);
+  await seed(newtab, [{title: 'Both', url: 'https://both.example/'}]);
+
+  const image = tile(newtab, 'Both').locator('.site-icon__image');
+  await expect(image).toHaveAttribute('src', /^blob:/);
+  expect(await image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(256);
+});
+
 test('small images from the site are rejected', async ({context, newtab}) => {
   // A "large" apple-touch-icon is declared but it's actually 32×32 — declared sizes aren't trusted
   await serveSite(context, 'https://tiny.example', {
@@ -162,10 +176,10 @@ test('Google: an upscaled image isn\'t stretched further, the placeholder become
   await newtab.evaluate(() => chrome.storage.sync.set({settings: {logoService: 'google', iconScale: 100}}));
   await newtab.reload();
 
-  // Google upscaled a 32×32 icon to 256×256: show it no larger than 32 × 1.5 = 48 px, not over the whole tile
+  // Google upscaled a 32×32 icon to 256×256: show it no larger than 32 px, not over the whole tile
   const image = tile(newtab, 'Small').locator('.site-icon__image');
   await expect(image).toHaveAttribute('src', /^blob:/);
-  expect((await image.boundingBox())!.width).toBeLessThanOrEqual(48);
+  expect((await image.boundingBox())!.width).toBeLessThanOrEqual(32);
 
   await expect(tile(newtab, 'Unknown').locator('.site-icon')).toHaveClass(/site-icon--letter/);
 });
@@ -235,7 +249,7 @@ test('an SVG icon that changes with the theme follows SpeedDial\'s theme, not th
   await expect.poll(brightness).toBeLessThan(50);
 });
 
-test('a black logo is drawn light on a dark tile without a plate, and left as is on a plate', async ({context, newtab}) => {
+test('a black logo is drawn light on a dark tile without a plate, and gets a dark plate in the dark theme', async ({context, newtab}) => {
   // GitHub's favicon: a black octocat on a transparent background
   await serveSite(context, 'https://octo.example', {
     '/': {type: 'text/html', body: '<link rel="icon" type="image/svg+xml" href="/icon.svg">'},
@@ -251,11 +265,89 @@ test('a black logo is drawn light on a dark tile without a plate, and left as is
   await expect(icon.locator('.site-icon__image')).toHaveAttribute('src', /^blob:/);
   await expect(icon).toHaveClass(/site-icon--lighten/);
 
-  // On the light plate the black logo is visible as it is
   const dialog = await openSettings(newtab);
   await dialog.getByRole('radiogroup', {name: 'Вид иконок'}).getByRole('radio', {name: 'На подложке'}).check();
-  await expect(icon).not.toHaveClass(/site-icon--lighten/);
+  await expect(icon).toHaveClass(/site-icon--dark-plate/);
+  await expect(icon).toHaveClass(/site-icon--lighten/);
+  await choose(dialog.getByLabel('Светлая или тёмная'), 'light');
+  await expect(icon).not.toHaveClass(/site-icon--dark-plate|site-icon--lighten/);
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`a white logo is drawn dark wherever it's on a light surface, ${theme} theme`, async ({context, newtab}) => {
+    await serveSite(context, 'https://pale.example', {
+      '/': {type: 'text/html', body: '<link rel="icon" type="image/svg+xml" href="/icon.svg">'},
+      '/icon.svg': {
+        type: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4" fill="#fff"/></svg>',
+      },
+    });
+    await enableSiteIcons(context, newtab, {theme, showTitleIcons: true});
+    await seed(newtab, [
+      {title: 'Pale', url: 'https://pale.example/'},
+      {title: 'Folder', children: [
+        {title: 'Inside', url: 'https://pale.example/'},
+        {title: 'Nested', children: [{title: 'Deep', url: 'https://pale.example/'}]},
+      ]},
+    ]);
+
+    const icon = tile(newtab, 'Pale').locator('.tile__visual .site-icon');
+    const filterOf = (selector: string) => newtab.locator(selector).first();
+    await expect(icon.locator('.site-icon__image')).toHaveAttribute('src', /^blob:/);
+    const expected = theme === 'light' ? 'brightness(0) invert(0.12)' : 'none';
+    await expect(icon.locator('.site-icon__image')).toHaveCSS('filter', expected);
+    await expect(filterOf('.site-icon--cell .site-icon__image')).toHaveCSS('filter', expected);
+    const plate = await icon.evaluate((el) => Number(getComputedStyle(el).backgroundColor.match(/\d+/)![0]));
+    expect(plate > 200).toBe(theme === 'light');
+    await expect(filterOf('.site-icon--mini .site-icon__image')).toHaveCSS('filter', expected);
+
+    const setStyle = async (extra: object) => {
+      await newtab.evaluate((settings) => {
+        localStorage.removeItem('settings-cache');
+        return chrome.storage.sync.set({settings});
+      }, {siteIcons: true, theme, iconStyle: 'fill', ...extra});
+      await newtab.reload();
+      await expect(icon.locator('.site-icon__image')).toHaveAttribute('src', /^blob:/);
+    };
+    await setStyle({});
+    await expect(icon.locator('.site-icon__image')).toHaveCSS('filter', expected);
+    await setStyle({tileColor: '#101010'});
+    await expect(icon.locator('.site-icon__image')).toHaveCSS('filter', 'none');
+    await setStyle({tileColor: '#fafafa'});
+    await expect(icon.locator('.site-icon__image')).toHaveCSS('filter', 'brightness(0) invert(0.12)');
+
+    const mini = filterOf('.tile__title .site-icon--mini .site-icon__image');
+    const inside = {showTitleIcons: true, titlePosition: 'bottom-inside'};
+    await setStyle({...inside, tileColor: '#101010'});
+    await expect(mini).toHaveCSS('filter', 'none');
+    await setStyle({...inside, tileColor: '#fafafa'});
+    await expect(mini).toHaveCSS('filter', 'brightness(0) invert(0.12)');
+
+    await setStyle({showTitleIcons: true, titlePosition: 'bottom-outside'});
+    await newtab.evaluate(() => document.body.classList.add('page--background-image'));
+    await expect(mini).toHaveCSS('filter', /^drop-shadow/);
+    await setStyle({showTitleIcons: true, titlePosition: 'bottom-outside', background: 'color', backgroundColor: '#1f2933'});
+    await expect(mini).toHaveCSS('filter', 'none');
+    await setStyle({showTitleIcons: true, titlePosition: 'bottom-outside', background: 'color', backgroundColor: '#fafafa'});
+    await expect(mini).toHaveCSS('filter', 'brightness(0) invert(0.12)');
+
+    const inFolder = filterOf('.preview-cell__contents .site-icon__image');
+    await setStyle({subfolderStyle: 'contents', folderColor: '#fafafa'});
+    await expect(inFolder).toHaveCSS('filter', 'brightness(0) invert(0.12)');
+    await setStyle({subfolderStyle: 'contents', folderColor: '#101010'});
+    await expect(inFolder).toHaveCSS('filter', 'none');
+
+    await newtab.evaluate((settings) => {
+      localStorage.removeItem('settings-cache');
+      return chrome.storage.sync.set({settings});
+    }, {siteIcons: true, theme, iconStyle: 'smart', tileColor: '#fafafa'});
+    await newtab.reload();
+    const smart = tile(newtab, 'Pale').locator('.site-icon-smart--logo');
+    await expect(smart).toBeVisible();
+    const [red] = await smart.evaluate((el) => getComputedStyle(el).backgroundColor.match(/\d+/g)!.map(Number));
+    expect(red).toBeLessThan(60);
+  });
+}
 
 test('a site that didn\'t answer is asked again; "Load again" fetches every icon anew', async ({context, newtab}) => {
   // First the site doesn't answer (offline, VPN off)
@@ -445,9 +537,9 @@ test.describe('"By the logo" style', () => {
 
     const app = visual(newtab, 'Small').locator('.site-icon-smart__app');
     await expect(app).toBeVisible();
-    // 32 real pixels: at most 1.5 times that
+    // 32 real pixels: no more than that
     const ratio = await newtab.evaluate(() => window.devicePixelRatio);
-    expect((await app.boundingBox())!.height).toBeLessThanOrEqual(Math.round(32 / ratio * 1.5) + 1);
+    expect((await app.boundingBox())!.height).toBeLessThanOrEqual(Math.round(32 / ratio) + 1);
   });
 
   test('in the dark theme a white background is cut out, a black logo is drawn light', async ({context, newtab}) => {

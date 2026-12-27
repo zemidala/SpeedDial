@@ -134,6 +134,7 @@
   .dropdown__popup {
     position: fixed;
     inset: auto;
+    width: calc-size(max-content, round(up, size, 4px));
     margin: 0;
     padding: 4px;
     border: 1px solid var(--border);

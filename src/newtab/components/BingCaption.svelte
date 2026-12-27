@@ -24,12 +24,13 @@
     display: flex;
     flex-direction: column;
     max-width: min(480px, calc(100vw - 32px));
-    padding: 6px 10px;
+    padding: 8px 12px;
     border-radius: var(--radius-small);
     background: rgb(0 0 0 / 0.45);
     color: #fff;
     font-size: 0.75rem;
     line-height: 1.4;
+    line-height: round(1.4em, 4px);
     opacity: 0.7;
     transition: opacity 0.15s;
   }

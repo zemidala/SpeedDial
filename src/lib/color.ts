@@ -12,14 +12,20 @@ export interface PixelAnalysis {
    * so there it's drawn light
    */
   darkMonochrome: boolean;
+  lightMonochrome: boolean;
 }
 
 /** Share of the opaque pixels that must be dark and colourless for a "dark monochrome" icon */
 const DARK_MONOCHROME_SHARE = 0.9;
+const BRIGHT_DETAIL_SHARE = 0.02;
 
-function isDarkMonochrome(data: Uint8ClampedArray): boolean {
+function monochromeKind(data: Uint8ClampedArray): {darkMonochrome: boolean; lightMonochrome: boolean} {
   let opaque = 0;
   let dark = 0;
+  let light = 0;
+  let bright = 0;
+  let lightest = 0;
+  let darkest = 255;
   let transparent = 0;
   for (let i = 0; i < data.length; i += 4) {
     if (data[i + 3] < 200) {
@@ -30,9 +36,17 @@ function isDarkMonochrome(data: Uint8ClampedArray): boolean {
     const max = Math.max(data[i], data[i + 1], data[i + 2]);
     const min = Math.min(data[i], data[i + 1], data[i + 2]);
     if (max < 90 && max - min < 25) dark++;
+    if (min > 170 && max - min < 25) light++;
+    if (max > 150) bright++;
+    lightest = Math.max(lightest, max);
+    darkest = Math.min(darkest, min);
   }
   // Transparent around the logo — an icon with its own background shows fine as it is
-  return opaque > 0 && transparent > 0 && dark / opaque >= DARK_MONOCHROME_SHARE;
+  const logo = opaque > 0 && transparent > 0;
+  return {
+    darkMonochrome: logo && dark / opaque >= DARK_MONOCHROME_SHARE && bright / opaque <= BRIGHT_DETAIL_SHARE,
+    lightMonochrome: logo && light === opaque && lightest - darkest < 24,
+  };
 }
 
 function toHex(r: number, g: number, b: number): string {
@@ -127,7 +141,7 @@ export function analyzePixels(data: Uint8ClampedArray, width: number, height: nu
     color,
     edgeColor: averageEdgeColor(data, width, height),
     fullBleed: hasOpaqueCorners(data, width, height),
-    darkMonochrome: isDarkMonochrome(data),
+    ...monochromeKind(data),
   };
 }
 
@@ -253,12 +267,25 @@ export function apcaContrast([tr, tg, tb]: readonly number[], [br, bg, bb]: read
   return s > -0.1 ? 0 : (s + 0.027) * 100;
 }
 
+const LIGHT_INK = '#e6e6e6';
+const DARK_INK = '#1f1f1f';
+const DARKEST_KEPT = '#595959';
+
+export function betterInverted(logo: 'dark' | 'light', color: string | null, background: string): boolean {
+  if (logo === 'light') return contrastRatio(DARK_INK, background) > contrastRatio(color ?? '#ffffff', background);
+  const own = color && contrastRatio(color, '#000000') <= contrastRatio(DARKEST_KEPT, '#000000') ? color : '#000000';
+  return contrastRatio(LIGHT_INK, background) > contrastRatio(own, background);
+}
+
+export function hasLightText(background: string): boolean {
+  const rgb = parseHex(background);
+  // Threshold at which the contrast with white and black text is equal
+  return rgb !== null && luminance(rgb) <= 0.179;
+}
+
 /** Text colour readable on the given background */
 export function readableTextColor(background: string): string {
-  const rgb = parseHex(background);
-  if (!rgb) return '#1f2328';
-  // Threshold at which the contrast with white and black text is equal
-  return luminance(rgb) > 0.179 ? '#1f2328' : '#f0f2f4';
+  return hasLightText(background) ? '#f0f2f4' : '#1f2328';
 }
 
 /** WCAG contrast of two colours: 1 to 21. Normal text needs at least 4.5 */

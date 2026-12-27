@@ -106,6 +106,7 @@
     margin: 0;
     padding: 8px 0 8px 20px;
     line-height: 1.6;
+    line-height: round(1.6em, 4px);
   }
 
   .about {
@@ -126,7 +127,7 @@
 
   .about__tagline,
   .about__version {
-    margin: 2px 0 0;
+    margin: 0;
     color: var(--text-muted);
   }
 
@@ -147,6 +148,7 @@
 
   .about__actions {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 12px;
     margin-top: 12px;

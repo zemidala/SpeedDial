@@ -5,6 +5,7 @@
   import {type BookmarkNode, bookmarks} from '../../../lib/bookmarks.svelte';
   import {ROOT_FOLDER_ID} from '../../../lib/constants';
   import {dragDrop, FOLDER_EDGE_DELAY} from '../../../lib/dragDrop.svelte';
+  import {gridTracks} from '../../../lib/gridTracks';
   import {isGridKey, neighbourIndex} from '../../../lib/gridKeyboard';
   import {t} from '../../../lib/i18n/index.svelte';
   import {showNotice} from '../../../lib/notice.svelte';
@@ -22,6 +23,14 @@
   import FolderTile from './FolderTile.svelte';
   import SelectionBar from './SelectionBar.svelte';
   import TileSkeleton from './TileSkeleton.svelte';
+
+  let gridWidth = $state(0);
+  const tracks = $derived.by(() => {
+    const scroller = gridWidth > 0 ? section.parentElement : null;
+    if (!scroller) return null;
+    const gap = parseFloat(getComputedStyle(section).columnGap) || 0;
+    return gridTracks(gridWidth, settings.current.columns, gap, scroller.offsetWidth - scroller.clientWidth);
+  });
 
   const REORDER_DURATION = 200; // Ms; tiles smoothly make room while dragging
 
@@ -246,7 +255,10 @@
 
 <section
   bind:this={section}
+  bind:clientWidth={gridWidth}
   class="bookmark-grid"
+  style:--tile-tracks={tracks?.columns}
+  style:--tile-height={tracks ? `${tracks.height}px` : undefined}
   class:bookmark-grid--selecting={selection.active}
   aria-label={search.active ? t.grid.searchResults : t.grid.bookmarks}
   style:--insert-delay="{FOLDER_EDGE_DELAY}ms"
@@ -292,7 +304,7 @@
           tabindex="-1"
           onclick={(event) => onCheckClick(event, item.id)}
         >
-          <Icon name="check" size={14}/>
+          <Icon name="check" size={16}/>
         </button>
       {/if}
     </div>
@@ -315,10 +327,10 @@
   .bookmark-grid {
     display: grid;
     /* As many columns as set in the settings, but tiles are no narrower than 120px on a narrow screen */
-    grid-template-columns: repeat(
+    grid-template-columns: var(--tile-tracks, repeat(
       auto-fill,
       minmax(max(120px, (100% - (var(--columns) - 1) * var(--gap)) / var(--columns)), 1fr)
-    );
+    ));
     gap: var(--gap);
   }
 
@@ -333,8 +345,8 @@
   /* A white ring on a dark translucent plate with a shadow — visible on any tile and any background */
   .bookmark-grid__check {
     position: absolute;
-    top: 6px;
-    left: 6px;
+    top: 8px;
+    left: 8px;
     z-index: 3;
     display: flex;
     align-items: center;
@@ -354,7 +366,13 @@
 
   /* Name above the tile — the circle sits on the card, not on the name line */
   .bookmark-grid__cell:has(:global(.tile--title-top-outside)) .bookmark-grid__check {
-    top: 30px;
+    top: 36px;
+  }
+
+  @supports (width: round(down, 1px, 1px)) {
+    .bookmark-grid__cell:has(:global(.tile--title-top-outside)) .bookmark-grid__check {
+      top: calc(round(up, var(--title-font-size, 0.8125rem) * 1.3, 4px) + 16px);
+    }
   }
 
   .bookmark-grid__cell:hover .bookmark-grid__check,

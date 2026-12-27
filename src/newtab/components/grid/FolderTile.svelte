@@ -61,6 +61,14 @@
     padding: 8px;
   }
 
+  @supports (width: round(down, 1px, 1px)) {
+    .folder-preview {
+      grid-template-columns: repeat(var(--preview-columns), round(down, (100% - (var(--preview-columns) - 1) * 4px) / var(--preview-columns), 2px));
+      grid-template-rows: repeat(var(--preview-rows), round(down, (100% - (var(--preview-rows) - 1) * 4px) / var(--preview-rows), 2px));
+      place-content: center;
+    }
+  }
+
   .folder-preview__empty {
     min-height: 0;
   }

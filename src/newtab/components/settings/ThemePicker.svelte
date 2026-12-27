@@ -73,7 +73,7 @@
 <style>
   .theme-picker {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fill, 140px);
     gap: 12px;
     width: 100%;
   }
@@ -107,7 +107,7 @@
     display: flex;
     flex-direction: column;
     gap: 4px;
-    aspect-ratio: 16 / 10;
+    height: 84px;
     padding: 8px;
     overflow: hidden;
     border-radius: 4px;
@@ -118,13 +118,13 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    height: 14px;
+    height: 16px;
     padding: 0 4px;
     border-radius: 4px;
   }
 
   .theme-card__line {
-    width: 18px;
+    width: 20px;
     height: 4px;
     border-radius: 2px;
   }
@@ -149,29 +149,29 @@
     gap: 4px;
     padding: 4px;
     border: 1px solid;
-    border-radius: 5px;
+    border-radius: 4px;
   }
 
   .theme-card__plate {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 18px;
-    height: 18px;
-    border-radius: 5px;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
   }
 
   .theme-card__logo {
-    width: 9px;
-    height: 9px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
   }
 
   .theme-card__cells {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 2px;
-    width: 22px;
+    gap: 4px;
+    width: 20px;
   }
 
   .theme-card__cell {
@@ -180,8 +180,8 @@
   }
 
   .theme-card__caption {
-    width: 60%;
-    height: 3px;
+    width: 24px;
+    height: 4px;
     border-radius: 2px;
     opacity: 0.8;
   }

@@ -4,8 +4,10 @@ import {
   candidatesFromLinks,
   candidatesFromManifest,
   type IconCandidate,
+  LAST_RESORT_PENALTY,
   MIN_USEFUL_SIZE,
   rankCandidates,
+  SHARP_SIZE,
   VECTOR_SIZE,
   WELL_KNOWN_ICONS,
 } from './iconCandidates';
@@ -13,6 +15,7 @@ import {requestSitePage} from './messages';
 
 // Generous: when every icon is loaded again at once, a slow answer mustn't make a worse icon win
 const REQUEST_TIMEOUT = 15_000;
+const UPGRADE_TIME = 5000;
 const MAX_ICON_BYTES = 2_000_000;
 const MAX_PARALLEL = 4;
 
@@ -22,9 +25,9 @@ export interface SiteIcon {
   size: number;
 }
 
-function request(url: string): Promise<Response> {
+function request(url: string, timeout: number): Promise<Response> {
   // No cookies: we only need the public markup and images
-  return fetch(url, {credentials: 'omit', signal: AbortSignal.timeout(REQUEST_TIMEOUT)});
+  return fetch(url, {credentials: 'omit', signal: AbortSignal.timeout(timeout)});
 }
 
 /** A busy or failing server: its answer says nothing about the icons, it's worth asking again later */
@@ -78,10 +81,10 @@ async function readDeclaredIcons(pageUrl: string): Promise<{candidates: IconCand
  * Downloads an image and checks its real size: declared sizes can't be trusted. null — no usable image there;
  * 'failed' — no answer, a timeout or a busy server: the image may well be fine, it's worth asking again later
  */
-async function downloadIcon(url: string): Promise<SiteIcon | null | 'failed'> {
+async function downloadIcon(url: string, timeout = REQUEST_TIMEOUT): Promise<SiteIcon | null | 'failed'> {
   let response: Response;
   try {
-    response = await request(url);
+    response = await request(url, timeout);
   } catch {
     return 'failed';
   }
@@ -139,12 +142,24 @@ export async function fetchSiteIcon(pageUrl: string): Promise<{icon: SiteIcon | 
 
   // A better candidate that didn't download in time makes whatever comes after it a stand-in
   let final = complete;
+  let best: SiteIcon | null = null;
+  let upgradeUntil = 0;
   for (const candidate of rankCandidates(candidates)) {
-    const icon = await downloadIcon(candidate.url);
+    const left = best ? upgradeUntil - Date.now() : REQUEST_TIMEOUT;
+    if (best && (candidate.penalty ?? 0) >= LAST_RESORT_PENALTY) break;
+    if (left <= 0) {
+      final = false;
+      break;
+    }
+    const icon = await downloadIcon(candidate.url, left);
     if (icon === 'failed') final = false;
-    else if (icon) return {icon, final};
+    else if (icon && icon.size > (best?.size ?? 0)) {
+      if (!best) upgradeUntil = Date.now() + UPGRADE_TIME;
+      best = icon;
+    }
+    if (best && best.size >= SHARP_SIZE) break;
   }
-  return {icon: null, final};
+  return {icon: best, final};
 }
 
 // Queue: at most MAX_PARALLEL sites at a time so the network isn't flooded when the page opens

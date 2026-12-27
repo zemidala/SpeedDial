@@ -31,8 +31,9 @@
   --surface-muted: light-dark(#f5f6f8, #262a32);
   --surface-hover: light-dark(#eceef2, #363b46);
   --cell-bg: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.08));
-  /* The icon plate is light in the dark theme too: dark logos (GitHub, X) would get lost otherwise */
+  /* The icon plate is light in the dark theme too; one-colour logos (GitHub, X) get the dark one there */
   --plate-bg: light-dark(#ffffff, #eceef1);
+  --plate-dark-bg: #15181d;
   --text: light-dark(#1a1c1f, #f0f2f5);
   --text-muted: light-dark(#4b535d, #b4bbc5);
   --accent: light-dark(#0066cc, #5aa7ff);
@@ -47,8 +48,8 @@
   --shadow-raised: 0 8px 24px var(--shadow-raised-color);
   --backdrop: rgb(0 0 0 / 0.5);
 
-  --radius: 10px;
-  --radius-small: 6px;
+  --radius: 12px;
+  --radius-small: 8px;
   --gap: 20px;
   --control-height: 36px;
 }

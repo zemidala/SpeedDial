@@ -80,6 +80,7 @@
     color: var(--text-muted);
     font-size: 0.8125rem;
     line-height: 1.4;
+    line-height: round(1.4em, 4px);
   }
 
   .sort-form__error {

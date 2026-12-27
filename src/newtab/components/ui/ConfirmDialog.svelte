@@ -45,6 +45,7 @@
   .confirm-dialog__message {
     margin: 0;
     line-height: 1.45;
+    line-height: round(1.45em, 4px);
   }
 
   .confirm-dialog__error {

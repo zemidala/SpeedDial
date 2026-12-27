@@ -65,7 +65,10 @@
   .modal {
     display: flex;
     flex-direction: column;
+    inset: 0 mod(100vw, 2px) mod(100vh, 2px) 0;
+    height: calc-size(fit-content, round(up, size, 4px));
     max-height: min(90vh, 900px);
+    max-height: round(down, min(90vh, 900px), 4px);
     padding: 0;
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -80,10 +83,12 @@
 
   .modal--small {
     width: min(380px, 92vw);
+    width: round(down, min(380px, 92vw), 4px);
   }
 
   .modal--large {
     width: min(840px, 94vw);
+    width: round(down, min(840px, 94vw), 4px);
   }
 
   .modal::backdrop {
@@ -91,9 +96,9 @@
   }
 
   .modal__title {
+    flex-shrink: 0;
     margin: 0;
-    padding: 20px 20px 12px;
-    text-box: trim-both cap alphabetic;
+    padding: 16px 20px 8px;
   }
 
   .modal__body {

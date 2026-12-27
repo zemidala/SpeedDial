@@ -192,7 +192,7 @@
       onpointerdown={(event) => drag(event, setArea)}
       onkeydown={onareakeydown}
     >
-      <span class="color-picker__handle" style:left="{hsv.s * 100}%" style:top="{(1 - hsv.v) * 100}%" style:background={hex}></span>
+      <span class="color-picker__handle" style:--x="{hsv.s * 100}%" style:--y="{(1 - hsv.v) * 100}%" style:background={hex}></span>
     </div>
     <div
       class="color-picker__hue"
@@ -205,7 +205,7 @@
       onpointerdown={(event) => drag(event, setHue)}
       onkeydown={onhuekeydown}
     >
-      <span class="color-picker__handle color-picker__handle--hue" style:left="{(hsv.h / 359) * 100}%" style:--hue={hsv.h}></span>
+      <span class="color-picker__handle color-picker__handle--hue" style:--x="{(hsv.h / 359) * 100}%" style:--hue={hsv.h}></span>
     </div>
     <div class="color-picker__swatches">
       {#each SWATCHES as swatch (swatch)}
@@ -243,8 +243,9 @@
     align-items: center;
     gap: 8px;
     width: auto;
+    width: calc-size(auto, round(up, size, 4px));
     min-width: 152px;
-    padding: 0 8px 0 6px;
+    padding: 0 8px;
     color: inherit;
     text-align: left;
     cursor: pointer;
@@ -284,9 +285,9 @@
   .color-picker {
     position: fixed;
     inset: auto;
-    width: 264px;
+    width: 272px;
     margin: 0;
-    padding: 12px;
+    padding: 11px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
@@ -314,7 +315,7 @@
   .color-picker__hue {
     position: relative;
     height: 12px;
-    border-radius: 6px;
+    border-radius: 8px;
     background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
     cursor: pointer;
     touch-action: none;
@@ -328,6 +329,8 @@
 
   .color-picker__handle {
     position: absolute;
+    top: var(--y);
+    left: var(--x);
     width: 16px;
     height: 16px;
     margin: -8px 0 0 -8px;
@@ -342,10 +345,20 @@
     background: hsl(var(--hue) 100% 50%);
   }
 
+  @supports (width: round(down, 1px, 1px)) {
+    .color-picker__handle {
+      left: round(var(--x), 1px);
+    }
+
+    .color-picker__handle:not(.color-picker__handle--hue) {
+      top: round(var(--y), 1px);
+    }
+  }
+
   .color-picker__swatches {
     display: grid;
     grid-template-columns: repeat(8, 24px);
-    justify-content: space-between;
+    gap: 8px;
   }
 
   .color-picker__swatch {

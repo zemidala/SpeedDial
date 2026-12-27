@@ -237,9 +237,11 @@
   }
 
   .bookmark-form__description {
+    padding-block: 7px;
     min-height: 72px;
     resize: vertical;
     line-height: 1.4;
+    line-height: round(1.4em, 4px);
   }
 
   .bookmark-form__row {
@@ -256,8 +258,8 @@
   }
 
   .bookmark-form__spinner {
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
     border: 2px solid color-mix(in oklab, var(--accent) 25%, transparent);
     border-top-color: var(--accent);
     border-radius: 50%;
@@ -271,7 +273,7 @@
   }
 
   .bookmark-form__hint {
-    margin: -6px 0 8px;
+    margin: -4px 0 8px;
     color: var(--text-muted);
     font-size: 0.8125rem;
   }

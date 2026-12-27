@@ -342,14 +342,16 @@
     color: var(--text-muted);
     font-size: 0.8125rem;
     line-height: 1.5;
+    line-height: round(1.5em, 4px);
   }
 
   .backup-settings__howto summary {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 4px;
     width: fit-content;
     min-height: 28px;
+    padding: 4px 0;
     border-radius: 4px;
     color: var(--accent-ink);
     list-style: none;
@@ -371,6 +373,7 @@
 
   .backup-settings__howto :global(.backup-settings__chevron) {
     flex-shrink: 0;
+    margin-top: 2px;
     transform: rotate(-90deg);
     transition: transform 0.15s ease-out;
   }
@@ -391,11 +394,11 @@
 
   .backup-settings__note {
     margin: 0;
-    padding: 12px 0;
+    padding: 8px 0;
     color: var(--text-muted);
     font-size: 0.8125rem;
     line-height: 1.5;
-    text-box: trim-both cap alphabetic;
+    line-height: round(1.5em, 4px);
   }
 
   .backup-settings__actions {
@@ -409,7 +412,7 @@
   }
 
   .backup-settings__code {
-    padding: 1px 4px;
+    padding: 0 4px;
     border-radius: 4px;
     background: var(--surface-hover);
     font-size: 0.75rem;
@@ -426,7 +429,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 6px 0;
+    padding: 8px 0;
     border-top: 1px solid var(--border);
   }
 

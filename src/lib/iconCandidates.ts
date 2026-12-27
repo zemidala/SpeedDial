@@ -3,6 +3,9 @@
 export const VECTOR_SIZE = 512; // SVG scales losslessly — treat it as very large
 export const MIN_USEFUL_SIZE = 48; // Smaller — the browser's built-in icon is just as good
 
+export const SHARP_SIZE = 96;
+export const LAST_RESORT_PENALTY = 1;
+
 export interface IconCandidate {
   url: string;
   size: number;
@@ -109,7 +112,7 @@ export function candidatesFromManifest(manifest: unknown, manifestUrl: string): 
 
     // Maskable icons are meant to be cropped to a circle and have large margins — take them only if there's nothing else
     const purposes = typeof icon.purpose === 'string' ? icon.purpose.split(/\s+/) : ['any'];
-    const penalty = purposes.includes('any') ? 0 : 1;
+    const penalty = purposes.includes('any') ? 0 : LAST_RESORT_PENALTY;
     try {
       result.push({url: new URL(icon.src, manifestUrl).href, size, penalty});
     } catch {

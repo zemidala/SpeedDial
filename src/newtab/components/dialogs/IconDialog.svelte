@@ -293,20 +293,20 @@
   /* Thumbnail or icon: two cards side by side, the chosen one outlined */
   .icon-dialog__preview--choice {
     height: auto;
-    padding: 10px;
+    padding: 12px;
   }
 
   .icon-dialog__choices {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 10px;
+    gap: 12px;
     width: 100%;
   }
 
   .icon-dialog__choice {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
     padding: 6px;
     border: 2px solid transparent;
     border-radius: var(--radius-small);
@@ -334,9 +334,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    height: 110px;
+    height: 112px;
     overflow: hidden;
-    border-radius: var(--radius-small);
+    border-radius: 4px;
     background: var(--surface);
     container-type: inline-size;
     --site-icon-size: 64px;
@@ -355,7 +355,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 10px;
+    gap: 12px;
     background: color-mix(in oklab, var(--surface) 78%, transparent);
     color: var(--text);
     font-size: 0.875rem;
@@ -389,12 +389,17 @@
     gap: 8px;
   }
 
+  .icon-dialog__actions .button {
+    width: auto;
+  }
+
   .icon-dialog__hint,
   .icon-dialog__status {
     margin: 12px 0 0;
     color: var(--text-muted);
     font-size: 0.8125rem;
     line-height: 1.4;
+    line-height: round(1.4em, 4px);
   }
 
   .icon-dialog__error {

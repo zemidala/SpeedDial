@@ -116,6 +116,7 @@
   /* The track: one rounded strip holding all tabs */
   .settings-tabs__list {
     display: flex;
+    justify-content: center;
     gap: 4px;
     padding: 4px;
     border: 1px solid var(--border);
@@ -126,12 +127,13 @@
   .settings-tabs__tab {
     display: flex;
     flex: 1;
+    flex: 0 0 round(down, (100% - 16px) / 5, 2px);
     align-items: center;
     justify-content: center;
     gap: 8px;
     min-width: 0;
     min-height: 32px;
-    padding: 0 12px;
+    padding: 0 8px;
     border: 1px solid transparent;
     border-radius: 8px;
     background: none;
@@ -150,6 +152,7 @@
   }
 
   .settings-tabs__label {
+    width: calc-size(max-content, round(up, size, 2px));
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

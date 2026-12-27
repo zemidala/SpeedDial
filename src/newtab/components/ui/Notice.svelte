@@ -51,12 +51,13 @@
     font-size: 0.875rem;
     font-weight: normal;
     line-height: 1.45;
+    line-height: round(1.45em, 4px);
   }
 
   .notice__action {
     flex-shrink: 0;
     align-self: center;
-    padding: 4px 10px;
+    padding: 4px 12px;
     border: none;
     border-radius: 4px;
     background: none;

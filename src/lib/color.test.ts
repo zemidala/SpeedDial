@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {analyzePixels, effectiveResolution, hashColor, hexToHsv, hsvToHex, meanDifference, normalizeHex, parseHex, readableTextColor} from './color';
+import {analyzePixels, betterInverted, effectiveResolution, hashColor, hexToHsv, hsvToHex, meanDifference, normalizeHex, parseHex, readableTextColor} from './color';
 
 type Rgba = [number, number, number, number];
 
@@ -12,10 +12,24 @@ function image(size: number, pixel: (x: number, y: number) => Rgba): Uint8Clampe
   return data;
 }
 
+describe('betterInverted', () => {
+  it('redraws a logo only where that makes it easier to see', () => {
+    expect(betterInverted('light', '#ffffff', '#fafafa')).toBe(true);
+    expect(betterInverted('light', '#ffffff', '#101010')).toBe(false);
+    expect(betterInverted('dark', '#000000', '#101010')).toBe(true);
+    expect(betterInverted('dark', '#000000', '#fafafa')).toBe(false);
+    expect(betterInverted('dark', '#555555', '#777777')).toBe(true);
+  });
+
+  it('a stray bright pixel picked as the colour of a black logo doesn\'t count', () => {
+    expect(betterInverted('dark', '#ffff00', '#000000')).toBe(true);
+  });
+});
+
 describe('analyzePixels', () => {
   it('finds the colour of a solid icon and treats it as full size', () => {
     const result = analyzePixels(image(8, () => [220, 30, 40, 255]), 8, 8);
-    expect(result).toEqual({color: '#dc1e28', edgeColor: '#dc1e28', fullBleed: true, darkMonochrome: false});
+    expect(result).toEqual({color: '#dc1e28', edgeColor: '#dc1e28', fullBleed: true, darkMonochrome: false, lightMonochrome: false});
   });
 
   it('takes the logo colour, not the white background; the edge colour is the background', () => {
@@ -26,7 +40,36 @@ describe('analyzePixels', () => {
 
   it('transparent corners — an icon without its own background', () => {
     const data = image(8, (x, y) => (x >= 2 && x < 6 && y >= 2 && y < 6 ? [0, 150, 0, 255] : [0, 0, 0, 0]));
-    expect(analyzePixels(data, 8, 8)).toEqual({color: '#009600', edgeColor: null, fullBleed: false, darkMonochrome: false});
+    expect(analyzePixels(data, 8, 8)).toEqual({color: '#009600', edgeColor: null, fullBleed: false, darkMonochrome: false, lightMonochrome: false});
+  });
+
+  it('a white or pale grey logo on transparency is light monochrome', () => {
+    const logo = (colour: Rgba) => analyzePixels(image(8, (x) => (x < 4 ? colour : [0, 0, 0, 0])), 8, 8);
+    expect(logo([255, 255, 255, 255])).toMatchObject({lightMonochrome: true, darkMonochrome: false});
+    expect(logo([200, 204, 210, 255]).lightMonochrome).toBe(true);
+    expect(logo([255, 230, 120, 255]).lightMonochrome).toBe(false);
+    expect(logo([0, 0, 0, 255]).lightMonochrome).toBe(false);
+  });
+
+  it('a black badge with a small white or coloured drawing isn\'t dark monochrome', () => {
+    for (const drawing of [[255, 255, 255, 255], [255, 120, 0, 255]] as Rgba[]) {
+      const badge = image(32, (x, y) => (
+        x === 0 ? [0, 0, 0, 0] : x >= 12 && x < 20 && y >= 12 && y < 20 ? drawing : [10, 10, 10, 255]
+      ));
+      expect(analyzePixels(badge, 32, 32).darkMonochrome).toBe(false);
+    }
+  });
+
+  it('a white icon with its own background, or with a small drawing in it, isn\'t light monochrome', () => {
+    expect(analyzePixels(image(8, () => [255, 255, 255, 255]), 8, 8).lightMonochrome).toBe(false);
+    const marked = image(32, (x, y) => (
+      x === 0 ? [0, 0, 0, 0] : x >= 14 && x < 18 && y >= 14 && y < 18 ? [20, 90, 200, 255] : [255, 255, 255, 255]
+    ));
+    expect(analyzePixels(marked, 32, 32).lightMonochrome).toBe(false);
+    const shaded = image(32, (x, y) => (
+      x === 0 ? [0, 0, 0, 0] : x >= 8 && x < 24 && y >= 8 && y < 24 ? [220, 220, 220, 255] : [255, 255, 255, 255]
+    ));
+    expect(analyzePixels(shaded, 32, 32).lightMonochrome).toBe(false);
   });
 
   it('monochrome black icon — black, and marked dark monochrome (GitHub-like)', () => {

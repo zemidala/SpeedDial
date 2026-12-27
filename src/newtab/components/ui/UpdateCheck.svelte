@@ -63,7 +63,7 @@
   .update-check__status {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     color: var(--text-muted);
   }
 

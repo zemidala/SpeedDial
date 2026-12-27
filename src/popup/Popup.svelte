@@ -38,7 +38,7 @@
 
 <main class="popup">
   <header class="popup__head">
-    <img src="/icons/icon48.png" alt="" width="40" height="40">
+    <img src="/icons/icon128.png" alt="" width="48" height="48">
     <div>
       <h1 class="popup__name">SpeedDial</h1>
       <p class="popup__version">{t.about.versionLine(version)}</p>
@@ -78,7 +78,9 @@
 <style>
   :global(body) {
     width: 340px;
+    height: auto;
     margin: 0;
+    padding: 0;
     background: var(--surface);
   }
 
@@ -100,20 +102,22 @@
   }
 
   .popup__version {
-    margin: 2px 0 0;
+    margin: 0;
     color: var(--text-muted);
     font-size: 0.8125rem;
   }
 
   .popup__stats {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(3, round(down, (100% - 16px) / 3, 4px));
+    justify-content: space-between;
     gap: 8px;
     margin: 0;
   }
 
   .popup__stat {
-    padding: 8px 12px;
+    padding: 7px;
     border: 1px solid var(--border);
     border-radius: var(--radius-small);
   }
@@ -127,8 +131,10 @@
   }
 
   .popup__stat dd {
-    margin: 2px 0 0;
+    margin: 0;
     font-size: 1.25rem;
+    line-height: 1.35;
+    line-height: round(1.35em, 4px);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
@@ -150,6 +156,8 @@
 
   .popup__actions .button {
     flex: 1;
+    justify-content: center;
+    padding-inline: 12px;
     white-space: nowrap;
   }
 

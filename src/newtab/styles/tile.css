@@ -25,6 +25,7 @@
   position: relative;
   display: flex;
   flex-direction: column;
+  height: var(--tile-height, auto);
   aspect-ratio: 4 / 3;
   overflow: hidden;
   /* Sizes inside the card are relative to its width (cqi units) */
@@ -126,6 +127,30 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+@supports (width: round(down, 1px, 1px)) {
+  .tile__title {
+    line-height: round(up, 1.3em, 4px);
+  }
+
+  .tile__visual .folder-tile__icon {
+    height: round(down, var(--icon-scale) * 1%, 4px);
+  }
+
+  .tile__visual .action-tile__icon {
+    height: round(down, var(--icon-scale) * 0.6%, 4px);
+  }
+
+  .tile__broken .icon {
+    width: round(down, clamp(20px, var(--icon-scale) * 0.4cqi, 48px), 4px);
+  }
+}
+
+@supports (width: calc-size(max-content, round(up, size, 2px))) {
+  .tile__title-text {
+    width: calc-size(max-content, round(up, size, 2px));
+  }
 }
 
 /* Inside the card — the same plain caption as outside (icon and name, no strip or divider),
@@ -262,8 +287,8 @@
 
 .tile__skeleton-line {
   width: 55%;
-  height: 0.8em;
-  margin: 0.15em 0;
+  height: 12px;
+  margin: 4px 0;
   border-radius: 4px;
 }
 

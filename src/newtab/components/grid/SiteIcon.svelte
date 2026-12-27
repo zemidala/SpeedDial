@@ -1,5 +1,13 @@
+<script lang="ts" module>
+  import {MediaQuery} from 'svelte/reactivity';
+  import {devicePixelRatio} from 'svelte/reactivity/window';
+
+  const systemHighContrast = new MediaQuery('(prefers-contrast: more)');
+  const VECTOR_LIMIT = 8192;
+</script>
+
 <script lang="ts">
-  import {hashColor} from '../../../lib/color';
+  import {betterInverted, hashColor, hasLightText, mixColors} from '../../../lib/color';
   import {type IconEntry, icons} from '../../../lib/icons.svelte';
   import {settings} from '../../../lib/settings/store.svelte';
   import {siteName} from '../../../lib/url';
@@ -7,7 +15,11 @@
   // plate — icon on a plate; fill — no plate, large (the tile fills the area around it); smart — "by the logo":
   // the whole picture area takes after the icon (see iconLayout.ts); cell — fills a folder preview cell;
   // mini — small, next to the name
-  let {entry, appearance = 'plate'}: {entry: IconEntry; appearance?: 'plate' | 'fill' | 'smart' | 'cell' | 'mini'} = $props();
+  let {entry, appearance = 'plate', surface = 'panel'}: {
+    entry: IconEntry;
+    appearance?: 'plate' | 'fill' | 'smart' | 'cell' | 'mini';
+    surface?: 'panel' | 'page' | 'tile' | 'folder';
+  } = $props();
 
   const info = $derived(entry.info);
   // Letter and colour come from the site name: for ru.wikipedia.org it's W, not R
@@ -25,10 +37,27 @@
 
   // A black logo on a transparent background (GitHub's) vanishes on a dark tile: without a light plate under it
   // (large icons without a plate, small ones next to names) it's drawn light in the dark theme
-  const lighten = $derived(Boolean(info?.darkMonochrome) && icons.dark && (appearance === 'fill' || appearance === 'mini'));
+  const onPlate = $derived(appearance === 'plate' || appearance === 'cell');
+  const surfaceColor = $derived.by(() => {
+    const {tileColor, folderColor, background, backgroundColor, contrast} = settings.current;
+    if (appearance !== 'mini' || surface === 'tile') return tileColor;
+    if (surface === 'folder') {
+      const paleCell = !icons.dark && contrast !== 'high'
+        && !(contrast === 'auto' && systemHighContrast.current);
+      return folderColor && paleCell ? mixColors(folderColor, '#ffffff', 0.43) : folderColor;
+    }
+    return surface === 'page' && background === 'color' ? backgroundColor : null;
+  });
+  const onDark = $derived(!onPlate && (surfaceColor ? hasLightText(surfaceColor) : icons.dark));
+  const darkPlate = $derived.by(() => (onPlate || (appearance === 'smart' && smartMode === 'plate'))
+    && icons.dark && Boolean(info?.darkMonochrome || info?.lightMonochrome));
+  const lighten = $derived(Boolean(info?.darkMonochrome)
+    && (onPlate ? darkPlate : surfaceColor ? betterInverted('dark', info!.color, surfaceColor) : onDark));
+  const darken = $derived(Boolean(info?.lightMonochrome)
+    && (onPlate ? !darkPlate : surfaceColor ? betterInverted('light', info!.color, surfaceColor) : !onDark));
 
-  // Don't stretch the image more than 1.5× beyond its real pixels — otherwise it gets blurry
-  const maxSize = $derived(info ? `${Math.max(16, Math.round(info.size / window.devicePixelRatio * 1.5))}px` : undefined);
+  // Never stretched beyond its real pixels — otherwise it gets blurry
+  const maxSize = $derived(info ? `${Math.max(16, Math.floor((info.vector ? VECTOR_LIMIT : info.size) / (devicePixelRatio.current ?? 1)))}px` : undefined);
 
   // ===== "By the logo" =====
   /** How far a seamless icon's fade reaches into it, at most — a share of its side */
@@ -47,11 +76,11 @@
     // so it's on a plate, as in the default style. Small site icons aren't taken at all (MIN_USEFUL_SIZE)
     if (!layout || info?.source === 'browser') return 'plate';
     // A light icon would glare among dark tiles: its background is cut out, or it stands on its own shape
-    if ((layout.kind === 'seamless' || layout.kind === 'app') && layout.lightEdge && icons.dark) {
+    if ((layout.kind === 'seamless' || layout.kind === 'app') && layout.lightEdge && onDark) {
       if (!layout.uniformEdge) return 'shape';
       return settings.current.iconShapePlate || layout.darkDrawing ? 'shape' : 'cutout';
     }
-    if (layout.kind === 'logo' && icons.dark && layout.plateFor.dark === 'light' && !info?.darkMonochrome) return 'pale';
+    if (layout.kind === 'logo' && onDark && layout.plateFor.dark === 'light' && !lighten) return 'pale';
     return layout.kind;
   });
   $effect(() => {
@@ -64,14 +93,15 @@
       return gradient ? `linear-gradient(${gradient[0]}, ${gradient[1]})` : layout.edgeColor;
     }
     if (smartMode !== 'logo') return undefined;
-    const theme = icons.dark ? 'dark' : 'light';
+    const theme = onDark ? 'dark' : 'light';
     const plate = smartLighten ? 'dark' : layout.plateFor[theme];
     // A colourless logo that's seen on its own theme's plate needs no plate: a grey one is just a square a shade
     // off the tile. The other theme's plate stays — without it the logo isn't seen (white YouTube on a light tile)
     return plate === theme && !layout.tinted ? undefined : layout.plates[plate];
   });
   // A black logo in the dark theme: a pale plate would glare, so it's drawn light on the dark plate, as in "fill"
-  const smartLighten = $derived(smartMode === 'logo' && icons.dark && Boolean(info?.darkMonochrome));
+  const smartLighten = $derived(smartMode === 'plate' ? darkPlate && Boolean(info?.darkMonochrome) : smartMode === 'logo' && lighten);
+  const smartDarken = $derived(smartMode === 'plate' && !darkPlate && Boolean(info?.lightMonochrome));
   /** What's sized and centred: the drawing inside a seamless icon, the visible part of a logo */
   const smartBox = $derived(layout ? (smartMode === 'cutout' ? layout.contentBox : layout.box) : null);
   /**
@@ -100,6 +130,7 @@
     class="site-icon-smart site-icon-smart--{showLetter ? 'letter' : smartMode}"
     class:site-icon-smart--loading={!info && !entry.loaded}
     class:site-icon-smart--lighten={smartLighten}
+    class:site-icon-smart--darken={smartDarken}
     style:background={showLetter ? hashColor(host) : smartBackground}
     style:--icon-max={maxSize}
     style:--box-x={smartBox?.x}
@@ -120,7 +151,7 @@
           <img class="site-icon-smart__image" src={info.src} alt="">
         </span>
       {:else if smartMode === 'plate'}
-        <span class="site-icon-smart__plate" class:site-icon-smart__plate--cover={info.fullBleed}>
+        <span class="site-icon-smart__plate" class:site-icon-smart__plate--cover={info.fullBleed} class:site-icon-smart__plate--dark={darkPlate}>
           <img class="site-icon-smart__image" src={info.src} alt="">
         </span>
       {:else}
@@ -140,6 +171,10 @@
   class:site-icon--letter={showLetter}
   class:site-icon--loading={!info && !entry.loaded}
   class:site-icon--lighten={lighten}
+  class:site-icon--dark-plate={darkPlate}
+  class:site-icon--darken={darken}
+  class:site-icon--pale={info?.lightMonochrome}
+  class:site-icon--ink={info?.darkMonochrome}
   class:site-icon--own-background={info?.fullBleed}
   style:--letter-color={showLetter ? hashColor(host) : undefined}
   style:--icon-max={maxSize}
@@ -170,6 +205,19 @@
   /* The logo turns an even light grey: first all black, then inverted — no tint from its original dark shade */
   .site-icon--lighten .site-icon__image {
     filter: brightness(0) invert(0.9);
+  }
+
+  .site-icon--darken .site-icon__image,
+  .site-icon-smart--darken .site-icon-smart__image {
+    filter: brightness(0) invert(0.12);
+  }
+
+  :global(.page--background-image :is(.tile--title-bottom-outside, .tile--title-top-outside) .tile__title) .site-icon--pale .site-icon__image {
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.8));
+  }
+
+  :global(.page--background-image :is(.tile--title-bottom-outside, .tile--title-top-outside) .tile__title) .site-icon--ink .site-icon__image {
+    filter: brightness(0) invert(0.9) drop-shadow(0 1px 2px rgb(0 0 0 / 0.8));
   }
 
   .site-icon__letter {
@@ -373,6 +421,7 @@
     font-size: clamp(16px, calc(var(--icon-scale) * 0.9cqh), 120px);
     font-weight: 600;
     line-height: 1;
+    text-box: trim-both cap alphabetic;
     user-select: none;
   }
 
@@ -391,7 +440,7 @@
     width: min(72cqw, 72cqh);
     height: min(72cqw, 72cqh);
     overflow: hidden;
-    /* A light plate, as on large tiles: dark logos (GitHub, X) don't get lost in the dark theme */
+    /* A light plate, as on large tiles; one-colour logos (GitHub, X) get a dark one in the dark theme */
     border-radius: 22%;
     background: var(--plate-bg);
     /* Letter size follows the icon size */
@@ -466,5 +515,120 @@
 
   .site-icon--mini .site-icon__letter {
     font-size: 0.625rem;
+  }
+
+  .site-icon--dark-plate,
+  .site-icon-smart__plate--dark {
+    background: var(--plate-dark-bg);
+    box-shadow: 0 1px 3px var(--shadow-color), inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  }
+
+  @supports (width: round(down, 1px, 1px)) {
+    .site-icon--plate .site-icon__letter {
+      font-size: round(down, clamp(14px, var(--icon-scale) * 0.3cqi, 52px), 2px);
+    }
+
+    .site-icon--fill .site-icon__letter {
+      font-size: round(down, clamp(16px, var(--icon-scale) * 0.5cqi, 120px), 2px);
+    }
+
+    .site-icon-smart__letter {
+      font-size: round(down, clamp(16px, var(--icon-scale) * 0.9cqh, 120px), 2px);
+    }
+
+    .site-icon--plate {
+      height: var(--site-icon-size, round(down, var(--icon-scale) * 1%, 4px));
+    }
+
+    .site-icon--fill {
+      height: round(down, var(--icon-scale) * 1%, 4px);
+    }
+
+    .site-icon--plate:not(.site-icon--letter, .site-icon--loading) {
+      max-height: max(48px, round(down, var(--icon-max) * 1.625, 4px));
+    }
+
+    .site-icon--plate.site-icon--cover:not(.site-icon--letter, .site-icon--loading),
+    .site-icon--fill.site-icon--cover {
+      max-height: round(down, var(--icon-max), 4px);
+    }
+
+    .site-icon--cell.site-icon--cover .site-icon__image {
+      width: round(down, min(100%, var(--icon-max)), 2px);
+      height: auto;
+    }
+
+    .site-icon-smart__plate:not(.site-icon-smart__plate--cover) {
+      max-height: max(48px, round(down, var(--icon-max) * 1.625, 4px));
+    }
+
+    .site-icon--plate:not(.site-icon--cover) .site-icon__image {
+      width: round(down, min(62%, var(--icon-max)), 4px);
+    }
+
+    .site-icon--fill:not(.site-icon--cover) .site-icon__image {
+      width: round(down, min(100%, var(--icon-max)), 4px);
+    }
+
+    .site-icon-smart__shape .site-icon-smart__image {
+      left: round(-100cqw * var(--box-x) / var(--box-w), 1px);
+      top: round(-100cqh * var(--box-y) / var(--box-h), 1px);
+      width: round(100cqw / var(--box-w), 1px);
+      height: round(100cqh / var(--box-h), 1px);
+    }
+
+    .site-icon--fill:not(.site-icon--own-background) .site-icon__image {
+      width: round(down, min(78%, var(--icon-max)), 4px);
+    }
+
+    .site-icon--cell {
+      width: round(down, min(72cqw, 72cqh), 4px);
+      height: round(down, min(72cqw, 72cqh), 4px);
+    }
+
+    .site-icon--cell:not(.site-icon--cover) .site-icon__image {
+      width: round(down, min(78%, var(--icon-max)), 2px);
+    }
+
+    .site-icon-smart {
+      --side: round(down, min(
+        calc(var(--icon-scale) * 0.88cqh / var(--box-area, 1)),
+        calc(80cqw / var(--box-w, 1)),
+        calc(64cqh / var(--box-h, 1)),
+        var(--icon-max, 100cqh)
+      ), 4px);
+    }
+
+    .site-icon-smart--seamless {
+      --side: round(down, min(
+        calc(var(--icon-scale) * 1.16cqh / var(--box-area, 1)),
+        calc(90cqw / var(--box-w, 1)),
+        calc(70cqh / var(--box-h, 1)),
+        var(--icon-max, 100cqh)
+      ), 4px);
+    }
+
+    .site-icon-smart--seamless .site-icon-smart__image,
+    .site-icon-smart--cutout .site-icon-smart__image,
+    .site-icon-smart--logo .site-icon-smart__image {
+      left: round(50cqw - (var(--box-x) + var(--box-w) / 2) * var(--side), 1px);
+      top: round(50cqh - (var(--box-y) + var(--box-h) / 2) * var(--side), 1px);
+    }
+
+    .site-icon-smart__app {
+      height: round(down, min(var(--icon-scale) * 1.2cqh, 72cqh, var(--icon-max, 100cqh)), 4px);
+    }
+
+    .site-icon-smart__plate {
+      height: round(down, min(var(--icon-scale) * 1.16cqh, 70cqh), 4px);
+    }
+
+    .site-icon-smart__plate:not(.site-icon-smart__plate--cover) .site-icon-smart__image {
+      width: round(down, min(62%, var(--icon-max)), 4px);
+    }
+
+    .site-icon-smart__shape {
+      height: round(down, min(var(--icon-scale) * 1.16cqh, 70cqh, var(--icon-max, 100cqh) * var(--box-area, 1)), 4px);
+    }
   }
 </style>

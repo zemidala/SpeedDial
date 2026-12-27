@@ -178,7 +178,7 @@
 <svelte:window onkeydown={onWindowKeydown}/>
 
 <form class="search-bar" class:search-bar--open={showList} role="search" {onsubmit}>
-  <Icon name="search" size={18} class="search-bar__icon"/>
+  <Icon name="search" size={20} class="search-bar__icon"/>
   <input
     bind:this={input}
     class="search-bar__input"
@@ -249,7 +249,7 @@
                 searchHistory.remove(item.text);
               }}
             >
-              <Icon name="close" size={14}/>
+              <Icon name="close" size={16}/>
             </button>
           {/if}
         </li>

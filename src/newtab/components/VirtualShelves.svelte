@@ -68,7 +68,7 @@
         onclick={() => settings.update({shelvesCollapsed: !collapsed})}
       >
         <Icon name="history" size={16}/>
-        <Icon name={collapsed ? 'chevronUp' : 'chevronDown'} size={14}/>
+        <Icon name={collapsed ? 'chevronUp' : 'chevronDown'} size={16}/>
       </button>
     {/if}
     {#if !collapsed || rows.length === 0}
@@ -103,7 +103,7 @@
               <button type="button" class="button shelf__all" onclick={() => bookmarks.navigate(row.id)}>
                 {t.virtual.showAll}
                 <span class="shelf__count">{row.items.length}</span>
-                <Icon name="forward" size={14}/>
+                <Icon name="forward" size={16}/>
               </button>
             {/if}
           </section>
@@ -180,7 +180,7 @@
   .shelf {
     --shelf-card-height: 32px;
     display: grid;
-    grid-template-columns: 150px minmax(0, 1fr) auto;
+    grid-template-columns: 152px minmax(0, 1fr) auto;
     align-items: start;
     gap: 12px;
   }
@@ -188,8 +188,6 @@
   .shelf__title,
   .shelf__all {
     height: var(--shelf-card-height);
-    /* The same 2px as the row's top padding */
-    margin-top: 2px;
   }
 
   .shelf__title {
@@ -210,7 +208,7 @@
     display: flex;
     gap: 8px;
     margin: 0;
-    padding: 2px 2px 6px;
+    padding: 0 0 4px;
     overflow-x: auto;
     list-style: none;
     scroll-snap-type: x proximity;
@@ -222,7 +220,7 @@
 
   /* Short cards: long names end with an ellipsis; the full name and URL are in the tooltip */
   .shelf__items li {
-    flex: 0 0 150px;
+    flex: 0 0 152px;
     /* Without it the item grows to fit the whole unwrapped name */
     min-width: 0;
     scroll-snap-align: start;
@@ -261,7 +259,7 @@
 
   .shelf__cleared {
     grid-column: 2 / -1;
-    margin: 2px 0 0;
+    margin: 0;
     color: var(--text-muted);
     font-size: 0.8125rem;
     line-height: var(--shelf-card-height);
@@ -283,20 +281,20 @@
   .shelf__all {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     padding: 0 8px 0 12px;
     font-size: 0.8125rem;
   }
 
   .shelf__count {
     min-width: 20px;
-    padding: 0 6px;
-    border-radius: 10px;
+    padding: 0 8px;
+    border-radius: 12px;
     background: color-mix(in oklab, var(--accent) 18%, transparent);
     color: var(--accent);
     font-size: 0.75rem;
     font-weight: 600;
-    line-height: 18px;
+    line-height: 20px;
     text-align: center;
   }
 
@@ -325,6 +323,7 @@
     margin: 0;
     color: var(--text-muted);
     line-height: 1.45;
+    line-height: round(1.45em, 4px);
   }
 
   .shelf-invite__text strong {

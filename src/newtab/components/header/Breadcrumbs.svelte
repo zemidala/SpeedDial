@@ -48,6 +48,8 @@
   .breadcrumbs__item {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    width: calc-size(auto, round(up, size, 4px));
     min-height: 28px;
     padding: 0 4px;
     border: none;

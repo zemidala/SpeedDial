@@ -158,7 +158,7 @@
     align-items: center;
     gap: 8px;
     min-width: 0;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
     color: var(--text-muted);
     font-size: 0.8125rem;
   }
@@ -183,9 +183,9 @@
 
   .duplicates__entry {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
+    grid-template-columns: auto minmax(0, 1fr) fit-content(280px);
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     padding: 4px 0;
   }
 
@@ -197,10 +197,11 @@
 
   .duplicates__folder {
     overflow: hidden;
-    max-width: 280px;
-    padding: 1px 8px;
+    width: calc-size(max-content, round(up, size, 4px));
+    max-width: min(100%, 280px);
+    padding: 0 8px;
     border: 0;
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface-hover);
     color: var(--text);
     font-size: 0.75rem;

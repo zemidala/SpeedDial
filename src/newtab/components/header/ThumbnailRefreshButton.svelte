@@ -110,8 +110,9 @@
 
   .refresh-button__count {
     position: absolute;
-    bottom: -6px;
+    bottom: -8px;
     left: 50%;
+    width: calc-size(max-content, round(up, size, 4px));
     padding: 0 4px;
     border-radius: 8px;
     background: var(--accent-fill);

@@ -218,6 +218,20 @@
     margin: 0 auto;
   }
 
+  @supports (width: round(down, 1px, 1px)) {
+    .app {
+      width: auto;
+      height: calc(round(down, 100vh, 2px) - 40px);
+      margin: 0 round(down, (100% - min(100%, var(--container-width))) / 2, 1px);
+    }
+  }
+
+  @supports (height: calc-size(auto, round(up, size, 2px))) {
+    .app > :global(:not(.app__scroll)) {
+      height: calc-size(auto, round(up, size, 2px));
+    }
+  }
+
   /* Holds the scrolling area and the "Back to top" button over its corner */
   .app__scroll {
     position: relative;

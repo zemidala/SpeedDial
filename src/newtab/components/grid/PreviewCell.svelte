@@ -63,7 +63,7 @@
   {:else if style === 'contents' && contents.length > 0}
     <span class="preview-cell__contents">
       {#each contents as child (child.id)}
-        <SiteIcon entry={icons.get(child.url!)} appearance="mini"/>
+        <SiteIcon entry={icons.get(child.url!)} appearance="mini" surface="folder"/>
       {/each}
     </span>
   {:else}
@@ -86,6 +86,12 @@
     border-radius: var(--radius-small);
     background: var(--cell-bg);
     color: var(--text-muted);
+  }
+
+  @supports (width: round(down, 1px, 1px)) {
+    .preview-cell {
+      --cell-square: round(down, min(72cqw, 72cqh), 4px);
+    }
   }
 
   /* A subfolder — a dense accent fill and a border: clearly not a site */
@@ -139,10 +145,16 @@
   .preview-cell__contents {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 2px;
+    gap: 4px;
     width: var(--cell-square);
     height: var(--cell-square);
     place-items: center;
+  }
+
+  @container (width < 40px) or (height < 40px) {
+    .preview-cell__contents {
+      gap: 2px;
+    }
   }
 
   .preview-cell__contents :global(.site-icon--mini) {

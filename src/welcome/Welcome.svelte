@@ -50,6 +50,7 @@
     color: var(--text-muted);
     font-size: 1rem;
     line-height: 1.5;
+    line-height: round(1.5em, 4px);
   }
 
   .welcome__features {
@@ -59,6 +60,7 @@
     border-radius: var(--radius);
     background: var(--surface);
     line-height: 1.8;
+    line-height: round(1.8em, 4px);
     text-align: left;
   }
 

@@ -219,17 +219,17 @@
   /* A small visible square, a bigger area to grab (also with a finger) */
   .crop__handle {
     position: absolute;
-    width: 14px;
-    height: 14px;
+    width: 16px;
+    height: 16px;
     border: 2px solid var(--accent);
-    border-radius: 3px;
+    border-radius: 4px;
     background: #fff;
   }
 
   .crop__handle::before {
     content: "";
     position: absolute;
-    inset: -9px;
+    inset: -8px;
   }
 
   .crop__handle--nw { left: -8px; top: -8px; cursor: nwse-resize; }

@@ -379,7 +379,9 @@
     z-index: 1000;
     display: flex;
     flex-direction: column;
+    width: calc-size(max-content, round(up, size, 4px));
     min-width: 240px;
+    max-width: calc(100vw - 16px);
     max-height: calc(100vh - 16px);
     padding: 4px;
     overflow-y: auto;
