@@ -12,7 +12,8 @@
 
   const running = $derived(thumbnails.progress !== null);
 
-  // Takes screenshots of all web bookmarks in the open folder (and nested ones if enabled in the settings)
+  // Takes screenshots of all web bookmarks in the open folder (and nested ones if enabled in the settings),
+  // except those with the user's own image
   async function refresh() {
     // Request the permission first, while the user's click still counts
     if (!permissions.siteAccess && !(await permissions.request(SITE_ACCESS))) return;
@@ -21,7 +22,7 @@
     const items = collectBookmarks(folder, settings.current.refreshIncludesSubfolders)
       .filter((node) => node.url && isWebUrl(node.url))
       .map((node) => ({id: node.id, url: node.url!}));
-    await thumbnails.capture(items);
+    await thumbnails.captureFolder(items);
   }
 
   // Pressing again while capturing — stop (with a confirmation)

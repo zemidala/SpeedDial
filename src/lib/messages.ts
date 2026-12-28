@@ -6,15 +6,18 @@ export interface CaptureItem {
   url: string;
 }
 
+export type CaptureOutcome = 'saved' | 'failed' | 'skipped';
+
 export type RuntimeMessage =
   /** Page → service worker: take page screenshots for thumbnails */
-  | {type: 'capture-thumbnails'; items: CaptureItem[]}
+  | {type: 'capture-thumbnails'; items: CaptureItem[]; keepCustom?: boolean; request?: string}
   /** Page → service worker: stop creating thumbnails, including the queue */
   | {type: 'cancel-capture'}
   /** Page → service worker: is a capture running (reply — CaptureProgress or null) */
   | {type: 'capture-status'}
   /** To everyone: thumbnails changed; empty ids — all changed */
   | {type: 'thumbnails-changed'; ids: string[]}
+  | {type: 'capture-result'; id: string; outcome: CaptureOutcome; request?: string}
   /** Service worker → pages: thumbnail creation progress */
   | {type: 'capture-progress'; done: number; total: number}
   /** Page → service worker: load a site's page or manifest (reply — PageResponse), see requestSitePage */

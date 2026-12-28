@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {DEFAULT_SETTINGS} from '../settings/schema';
 import {type Backup, backupFileName, backupFingerprint, blobToImage, type BookmarksApi, createBackup, imageToBlob,
-  parseBackup, restoreBookmarks, settingsFromBackup} from './backup';
+  parseBackup, restoreBookmarks, settingsFromBackup, thumbnailDate} from './backup';
 
 type Node = chrome.bookmarks.BookmarkTreeNode;
 interface Seed {
@@ -87,6 +87,16 @@ describe('backup', () => {
 
     await api.create({parentId: '1', title: 'Бета', url: 'https://beta.example/'});
     expect(await backupFingerprint(await backupOf(api))).not.toBe(await backupFingerprint(first));
+  });
+
+  it('fingerprint ignores the date of a thumbnail, not its picture', async () => {
+    const backup = await backupOf(fakeBookmarks([{title: 'Альфа', url: 'https://alpha.example/'}]));
+    const withImage = (data: string, updatedAt: number): Backup => ({
+      ...backup,
+      roots: [{title: 'Альфа', url: 'https://alpha.example/', thumbnail: {type: 'image/png', data, source: 'capture', updatedAt}}],
+    } as unknown as Backup);
+    expect(await backupFingerprint(withImage('AA', 2000))).toBe(await backupFingerprint(withImage('AA', 1000)));
+    expect(await backupFingerprint(withImage('BB', 1000))).not.toBe(await backupFingerprint(withImage('AA', 1000)));
   });
 
   it('"add missing" deletes nothing and adds no duplicates', async () => {
@@ -187,5 +197,12 @@ describe('backup', () => {
 
   it('backup file name', () => {
     expect(backupFileName(new Date('2026-09-26T12:30:05.123Z'))).toBe('speeddial-2026-09-26_12-30-05.json');
+  });
+});
+
+describe('thumbnailDate', () => {
+  it('older backups have no date; a broken or future one is dropped', () => {
+    expect(thumbnailDate(500, 1000)).toBe(500);
+    for (const value of [undefined, null, '500', 0, -1, Number.NaN, 1001]) expect(thumbnailDate(value, 1000)).toBeUndefined();
   });
 });

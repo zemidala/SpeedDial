@@ -61,7 +61,7 @@ onSettingsChanged(refreshContextMenu);
 
 onMessage((message) => {
   if (message.type === 'capture-thumbnails') {
-    captureThumbnails(message.items)
+    captureThumbnails(message.items, {keepCustom: message.keepCustom, request: message.request})
       .then(() => scheduleAutoBackup())
       .catch((error) => console.error('Failed to capture thumbnails', error));
   } else if (message.type === 'cancel-capture') {

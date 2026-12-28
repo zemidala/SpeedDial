@@ -1,7 +1,7 @@
 <script lang="ts">
   import type {BookmarkNode} from '../../../lib/bookmarks.svelte';
   import {pickFile, readClipboardImage} from '../../../lib/files';
-  import {t} from '../../../lib/i18n/index.svelte';
+  import {formatDay, t} from '../../../lib/i18n/index.svelte';
   import {icons} from '../../../lib/icons.svelte';
   import {iconOnly} from '../../../lib/perBookmark.svelte';
   import {SITE_ACCESS} from '../../../lib/permissionSets';
@@ -24,6 +24,11 @@
   const isFolder = $derived(!node.url);
   const icon = $derived(isFolder ? null : icons.get(url));
   const thumbnail = $derived(thumbnails.get(node.id));
+  const origin = $derived.by(() => {
+    if (!thumbnail.source) return '';
+    const source = t.iconDialog.sources[thumbnail.source];
+    return thumbnail.updatedAt ? t.iconDialog.sourceAndDate(source, formatDay(thumbnail.updatedAt)) : source;
+  });
 
   let status = $state('');
   let error = $state('');
@@ -55,6 +60,7 @@
   // The screenshot is taken by the service worker: done when the thumbnail changes; if capturing ends without
   // a new thumbnail (the page couldn't be captured), that's reported after a moment for the last message to arrive
   let thumbnailBefore: string | null = null;
+  let captureRequest = '';
 
   const capture = () => run(async () => {
     // Request the permission first, while the user's click still counts
@@ -63,13 +69,21 @@
     }
     thumbnailBefore = thumbnail.url;
     working = 'capture';
-    await thumbnails.capture([{id: node.id, url}]);
+    captureRequest = crypto.randomUUID();
+    await thumbnails.capture([{id: node.id, url}], {request: captureRequest});
   }, '');
 
   $effect(() => {
     if (working !== 'capture') return;
-    if (thumbnail.url && thumbnail.url !== thumbnailBefore) {
+    const result = thumbnails.captureResult?.request === captureRequest ? thumbnails.captureResult : null;
+    if (result && result.outcome !== 'saved') {
       working = null;
+      if (result.outcome === 'failed') error = t.iconDialog.captureFailed;
+      return;
+    }
+    if (result && thumbnail.url && thumbnail.url !== thumbnailBefore) {
+      working = null;
+      if (thumbnail.source !== 'capture') return;
       status = t.iconDialog.captureDone;
       void useThumbnail();
       // The screenshot is kept as it is; a part of it can be chosen right away
@@ -196,6 +210,10 @@
       </div>
     {/if}
   </div>
+
+  {#if origin}
+    <p class="icon-dialog__origin">{origin}</p>
+  {/if}
 
   <div class="icon-dialog__actions">
     {#if !isFolder}
@@ -391,6 +409,19 @@
 
   .icon-dialog__actions .button {
     width: auto;
+  }
+
+  .icon-dialog__preview:has(+ .icon-dialog__origin) {
+    margin-bottom: 8px;
+  }
+
+  .icon-dialog__origin {
+    margin: 0 0 16px;
+    color: var(--text-muted);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+    line-height: round(1.4em, 4px);
+    text-align: center;
   }
 
   .icon-dialog__hint,

@@ -19,7 +19,18 @@ async function enablePageImages(context: BrowserContext, newtab: Page) {
   await newtab.reload();
 }
 
-const page = (image: string) => `<html><head><meta property="og:image" content="${image}"></head><body></body></html>`;
+const page = (...images: string[]) =>
+  `<html><head>${images.map((image) => `<meta property="og:image" content="${image}">`).join('')}</head><body></body></html>`;
+
+async function widePng(newtab: Page, width: number, height: number, color: string): Promise<Buffer> {
+  return Buffer.from(await newtab.evaluate(async ({width, height, color}) => {
+    const canvas = new OffscreenCanvas(width, height);
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = color;
+    context.fillRect(0, 0, width, height);
+    return [...new Uint8Array(await (await canvas.convertToBlob({type: 'image/png'})).arrayBuffer())];
+  }, {width, height, color}));
+}
 
 test('a bookmark without a thumbnail shows the page\'s preview picture', async ({context, newtab}) => {
   await serveSite(context, 'https://news.example', {
@@ -36,6 +47,58 @@ test('a bookmark without a thumbnail shows the page\'s preview picture', async (
   await context.route('https://news.example/**', (route) => route.abort());
   await newtab.reload();
   await expect(tile(newtab, 'News').locator('.tile__thumbnail')).toHaveAttribute('src', /^blob:/);
+});
+
+test('broken, low and square pictures give way to a wide one further down', async ({context, newtab}) => {
+  await serveSite(context, 'https://many.example', {
+    '/': {type: 'text/html', body: page('/gone.png', '/strip.png', '/logo.png', '/cover.png')},
+    '/strip.png': {type: 'image/png', body: await widePng(newtab, 1200, 100, '#d03030')},
+    '/logo.png': {type: 'image/png', body: await makePng(newtab, 512, '#30d030')},
+    '/cover.png': {type: 'image/png', body: await widePng(newtab, 1200, 630, '#3070d0')},
+    '/square': {type: 'text/html', body: page('/strip.png', '/logo.png')},
+  });
+  await enablePageImages(context, newtab);
+  await seed(newtab, [
+    {title: 'Many', url: 'https://many.example/'},
+    {title: 'Square', url: 'https://many.example/square'},
+  ]);
+
+  const colorOf = (title: string) => tile(newtab, title).locator('.tile__thumbnail').evaluate(async (img: HTMLImageElement) => {
+    await img.decode();
+    const canvas = new OffscreenCanvas(1, 1);
+    const context = canvas.getContext('2d')!;
+    context.drawImage(img, 0, 0, 1, 1);
+    const [red, green, blue] = context.getImageData(0, 0, 1, 1).data;
+    return ['red', 'green', 'blue'][[red, green, blue].indexOf(Math.max(red, green, blue))];
+  });
+  await expect.poll(() => colorOf('Many')).toBe('blue');
+  await expect.poll(() => colorOf('Square')).toBe('green');
+});
+
+test('a square picture doesn\'t take the place of a wide one that is unavailable for now', async ({context, newtab}) => {
+  const headers = {'Access-Control-Allow-Origin': '*'};
+  const cover = await widePng(newtab, 1200, 630, '#3070d0');
+  const logo = await makePng(newtab, 512, '#30d030');
+  let busy = true;
+  let logoAsked = false;
+  await context.route('https://busy.example/**', (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/logo.png') {
+      logoAsked = true;
+      return route.fulfill({headers, contentType: 'image/png', body: logo});
+    }
+    if (path !== '/cover.png') return route.fulfill({headers, contentType: 'text/html', body: page('/cover.png', '/logo.png')});
+    return busy ? route.fulfill({headers, status: 503}) : route.fulfill({headers, contentType: 'image/png', body: cover});
+  });
+  await enablePageImages(context, newtab);
+  await seed(newtab, [{title: 'Busy', url: 'https://busy.example/'}]);
+  await expect.poll(() => logoAsked).toBe(true);
+  await newtab.waitForTimeout(500);
+  await expect(tile(newtab, 'Busy').locator('.tile__thumbnail')).toHaveCount(0);
+
+  busy = false;
+  await newtab.reload();
+  await expect(tile(newtab, 'Busy').locator('.tile__thumbnail')).toBeVisible();
 });
 
 test('off by default: the site isn\'t asked', async ({context, newtab}) => {

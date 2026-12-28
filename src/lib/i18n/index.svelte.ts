@@ -47,3 +47,9 @@ export const t: Messages = new Proxy({} as Messages, {
 export function formatDateTime(time: number): string {
   return new Intl.DateTimeFormat(language, {dateStyle: 'medium', timeStyle: 'short'}).format(time);
 }
+
+export function formatDay(time: number, now = Date.now()): string {
+  const year = new Intl.DateTimeFormat('en', {year: 'numeric'});
+  const sameYear = year.format(time) === year.format(now);
+  return new Intl.DateTimeFormat(language, {day: 'numeric', month: 'long', year: sameYear ? undefined : 'numeric'}).format(time);
+}

@@ -4,7 +4,7 @@ import type {AutoCapture} from '../settings/schema';
 import {pageKey} from '../url';
 import type {StoredThumbnail} from './storage';
 
-/** A screenshot taken automatically is refreshed on a visit once it's older than this */
+/** A screenshot or a page's preview picture is refreshed on a visit once it's older than this */
 export const STALE_AFTER = 7 * 24 * 60 * 60 * 1000;
 
 /** Page key → ids of the bookmarks with that page */
@@ -21,10 +21,13 @@ export function indexBookmarks(nodes: chrome.bookmarks.BookmarkTreeNode[]): Map<
 
 /**
  * Whether a visit should take a screenshot for the bookmark. A custom image is never replaced; the page's preview
- * picture only stands in until there's a screenshot
+ * picture is a thumbnail like any other: it stays in the "missing" mode and is replaced once old in the "stale" mode.
+ * A blank screenshot is taken again in any mode
  */
 export function needsScreenshot(stored: StoredThumbnail | undefined, mode: AutoCapture, now: number): boolean {
   if (mode === 'off') return false;
-  if (!stored || stored.source === 'page') return true;
-  return mode === 'stale' && stored.source === 'capture' && now - stored.updatedAt > STALE_AFTER;
+  if (!stored) return true;
+  if (stored.source === 'custom') return false;
+  if (stored.source === 'capture' && stored.flat) return true;
+  return mode === 'stale' && now - (stored.updatedAt ?? 0) > STALE_AFTER;
 }

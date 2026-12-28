@@ -8,6 +8,14 @@ export const THUMBNAIL_HEIGHT = 500;
  * of the usual proportions, and what's cut off is the bottom of the page, not its header
  */
 export async function coverTop(source: Blob, width: number, height: number, type = 'image/jpeg', quality = 0.85): Promise<Blob> {
+  return cover(source, width, height, 0, type, quality);
+}
+
+export async function coverCenter(source: Blob, width: number, height: number, type = 'image/jpeg', quality = 0.85): Promise<Blob> {
+  return cover(source, width, height, 0.5, type, quality);
+}
+
+async function cover(source: Blob, width: number, height: number, position: number, type: string, quality: number): Promise<Blob> {
   const bitmap = await createImageBitmap(source);
   const sourceWidth = Math.min(bitmap.width, bitmap.height * (width / height));
   const sourceHeight = sourceWidth * (height / width);
@@ -15,7 +23,17 @@ export async function coverTop(source: Blob, width: number, height: number, type
   const canvas = new OffscreenCanvas(Math.max(1, Math.round(sourceWidth * scale)), Math.max(1, Math.round(sourceHeight * scale)));
   const context = canvas.getContext('2d')!;
   context.imageSmoothingQuality = 'high';
-  context.drawImage(bitmap, (bitmap.width - sourceWidth) / 2, 0, sourceWidth, sourceHeight, 0, 0, canvas.width, canvas.height);
+  context.drawImage(
+    bitmap,
+    (bitmap.width - sourceWidth) / 2,
+    (bitmap.height - sourceHeight) * position,
+    sourceWidth,
+    sourceHeight,
+    0,
+    0,
+    canvas.width,
+    canvas.height,
+  );
   bitmap.close();
   return canvas.convertToBlob({type, quality});
 }

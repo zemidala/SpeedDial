@@ -7,7 +7,8 @@ import {SITE_ACCESS} from '../lib/permissionSets';
 import {loadSettings} from '../lib/settings/storage';
 import {indexBookmarks, needsScreenshot} from '../lib/thumbnails/autoCapture';
 import {pageKey} from '../lib/url';
-import {getThumbnail, saveThumbnail} from '../lib/thumbnails/storage';
+import {isFlatPicture} from '../lib/thumbnails/flatPicture';
+import {bookmarkHasPage, getThumbnail, rememberFlat, saveThumbnailIf, type StoredThumbnail} from '../lib/thumbnails/storage';
 import {isCaptureWindow} from './capture';
 
 /** The page gets at least this long to draw itself after loading */
@@ -19,7 +20,6 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // Page key → bookmark ids; built on demand and dropped whenever bookmarks change
 let index: Promise<Map<string, string[]>> | null = null;
-const lastAttempt = new Map<string, number>();
 const busy = new Set<string>();
 
 function bookmarksFor(url: string): Promise<string[]> {
@@ -33,11 +33,31 @@ export function forgetBookmarkIndex(): void {
   index = null;
 }
 
+const attemptKey = (id: string) => `autoCaptureAttempt:${id}`;
+
+async function triedRecently(ids: string[], now: number): Promise<Set<string>> {
+  const attempts = await chrome.storage.session.get(ids.map(attemptKey));
+  return new Set(ids.filter((id) => now - Number(attempts[attemptKey(id)] ?? 0) < RETRY_AFTER));
+}
+
+function rememberAttempt(ids: string[]): Promise<void> {
+  const now = Date.now();
+  return chrome.storage.session.set(Object.fromEntries(ids.map((id) => [attemptKey(id), now])));
+}
+
+async function withFlatChecked(id: string, stored: StoredThumbnail | undefined): Promise<StoredThumbnail | undefined> {
+  if (stored?.source !== 'capture' || stored.flat !== undefined) return stored;
+  const flat = await isFlatPicture(stored.blob).catch(() => undefined);
+  if (flat === undefined) return stored;
+  await rememberFlat(id, stored, flat);
+  return {...stored, flat};
+}
+
 /** The tab, if it's still the visible tab of a normal window showing the same page */
 async function visibleTab(tabId: number, url?: string): Promise<chrome.tabs.Tab | null> {
   const tab = await chrome.tabs.get(tabId).catch(() => undefined);
   if (!tab?.active || tab.status !== 'complete' || tab.incognito || !tab.url || tab.discarded) return null;
-  if (url !== undefined && tab.url !== url) return null;
+  if (url !== undefined && pageKey(tab.url) !== pageKey(url)) return null;
   if (isCaptureWindow(tab.windowId)) return null;
   const window = await chrome.windows.get(tab.windowId).catch(() => undefined);
   return window && window.state !== 'minimized' ? tab : null;
@@ -47,11 +67,13 @@ async function visibleTab(tabId: number, url?: string): Promise<chrome.tabs.Tab 
  * Screenshot of the tab if it's still in view — the user may have switched tabs or gone to another page meanwhile.
  * A busy browser sometimes fails a capture, so there's one more try
  */
-async function captureTab(tabId: number, url: string, windowId: number): Promise<string | null> {
+async function captureTab(tabId: number, url: string): Promise<string | null> {
   for (let attempt = 0; ; attempt++) {
-    if (!await visibleTab(tabId, url)) return null;
+    const tab = await visibleTab(tabId, url);
+    if (!tab) return null;
     try {
-      return await chrome.tabs.captureVisibleTab(windowId, {format: 'png'});
+      const picture = await chrome.tabs.captureVisibleTab(tab.windowId, {format: 'png'});
+      return (await visibleTab(tabId, url))?.windowId === tab.windowId ? picture : null;
     } catch (error) {
       if (attempt > 0) throw error;
       await sleep(MIN_DELAY);
@@ -65,8 +87,9 @@ export async function autoCapture(tabId: number): Promise<boolean> {
   if (!tab?.url) return false;
   const url = tab.url;
   // "Loaded" and "activated" may both fire for one page; another page in the same tab is a separate job
-  const job = `${tabId} ${url}`;
-  if (busy.has(job)) return false;
+  const page = pageKey(url);
+  const job = `${tabId} ${page}`;
+  if (!page || busy.has(job)) return false;
   busy.add(job);
   try {
     const settings = await loadSettings();
@@ -76,28 +99,41 @@ export async function autoCapture(tabId: number): Promise<boolean> {
     const due: string[] = [];
     // Bookmarks set to show the icon don't need screenshots
     const showIcon = await iconOnlyStorage.load();
-    for (const id of await bookmarksFor(url)) {
-      if (id in showIcon || now - (lastAttempt.get(id) ?? 0) < RETRY_AFTER) continue;
-      const stored = await getThumbnail(id).catch(() => undefined);
+    const ids = await bookmarksFor(url);
+    const tried = await triedRecently(ids, now);
+    for (const id of ids) {
+      if (id in showIcon || tried.has(id)) continue;
+      const found = await getThumbnail(id).catch(() => null);
+      if (found === null) continue;
+      const stored = await withFlatChecked(id, found);
       if (needsScreenshot(stored, settings.autoCapture, now)) due.push(id);
     }
     if (due.length === 0) return false;
 
     await sleep(Math.max(MIN_DELAY, settings.captureDelay * 1000));
-    const dataUrl = await captureTab(tabId, url, tab.windowId).catch((error: unknown) => {
+    const dataUrl = await captureTab(tabId, url).catch(async (error: unknown) => {
       // A page that can't be captured isn't retried on every tab switch
-      due.forEach((id) => lastAttempt.set(id, Date.now()));
+      await rememberAttempt(due);
       throw error;
     });
     if (!dataUrl) return false;
     const screenshot = await coverTop(await (await fetch(dataUrl)).blob(), THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT);
+    if (await isFlatPicture(screenshot)) {
+      await rememberAttempt(due);
+      return false;
+    }
 
+    const {autoCapture: mode} = await loadSettings();
+    const iconChosen = await iconOnlyStorage.load();
     const saved: string[] = [];
     for (const id of due) {
       // A custom image chosen during the delay stays
-      if ((await getThumbnail(id).catch(() => undefined))?.source === 'custom') continue;
-      await saveThumbnail(id, screenshot, 'capture');
-      saved.push(id);
+      const written = !(id in iconChosen) && await bookmarkHasPage(id, url) && await saveThumbnailIf(
+        id,
+        {blob: screenshot, source: 'capture', updatedAt: Date.now(), flat: false},
+        (stored) => needsScreenshot(stored, mode, now),
+      );
+      if (written) saved.push(id);
     }
     if (saved.length === 0) return false;
     await sendMessage({type: 'thumbnails-changed', ids: saved});

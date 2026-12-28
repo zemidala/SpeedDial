@@ -1,16 +1,28 @@
 import {idbKeys} from '../idb';
 import {cropImage, resizeImage, THUMBNAIL_HEIGHT, THUMBNAIL_WIDTH} from '../images';
-import {type CaptureItem, type CaptureProgress, onMessage, requestCaptureStatus, sendMessage} from '../messages';
+import {type CaptureItem, type CaptureOutcome, type CaptureProgress, onMessage, requestCaptureStatus, sendMessage} from '../messages';
 import {permissions} from '../permissions.svelte';
 import {settings} from '../settings/store.svelte';
 import {queued} from '../siteIcons';
 import type {CropRect} from './crop';
 import {fetchPageImage, forgetMisses, isRecentMiss, rememberMiss} from './pageImage';
-import {clearThumbnails, deleteThumbnail, getThumbnail, saveThumbnail, type StoredThumbnail} from './storage';
+import {
+  bookmarkHasPage,
+  clearThumbnails,
+  deleteThumbnail,
+  deleteThumbnailOf,
+  getThumbnail,
+  saveThumbnail,
+  saveThumbnailIf,
+  type StoredThumbnail,
+  type ThumbnailSource,
+} from './storage';
 
 /** Thumbnail of one bookmark; url — object URL of the image, or null if there's none */
 export class ThumbnailEntry {
   url = $state<string | null>(null);
+  source = $state<ThumbnailSource | null>(null);
+  updatedAt = $state<number | null>(null);
   /** The first look into storage is done: "no thumbnail" is now known, not just not loaded yet */
   loaded = $state(false);
 
@@ -25,6 +37,8 @@ export class ThumbnailEntry {
 
     if (this.url) URL.revokeObjectURL(this.url);
     this.url = stored ? URL.createObjectURL(stored.blob) : null;
+    this.source = stored?.source ?? null;
+    this.updatedAt = stored?.updatedAt ?? null;
     this.loaded = true;
   }
 }
@@ -32,8 +46,10 @@ export class ThumbnailEntry {
 class ThumbnailsStore {
   /** Thumbnail creation progress in the service worker; null — nothing is being created */
   progress = $state<CaptureProgress | null>(null);
+  captureResult = $state<{request?: string; outcome: CaptureOutcome} | null>(null);
 
   #entries = new Map<string, ThumbnailEntry>();
+  #folderRequest = 0;
   /** Bookmarks whose page picture was already asked for in this tab */
   #pageImageAsked = new Set<string>();
 
@@ -41,6 +57,8 @@ class ThumbnailsStore {
     onMessage((message) => {
       if (message.type === 'thumbnails-changed') {
         this.#reload(message.ids);
+      } else if (message.type === 'capture-result') {
+        this.captureResult = {request: message.request, outcome: message.outcome};
       } else if (message.type === 'capture-progress') {
         this.progress = message.done < message.total ? {done: message.done, total: message.total} : null;
       }
@@ -81,18 +99,16 @@ class ThumbnailsStore {
       return;
     }
     // A screenshot or the user's image may have come meanwhile — it's better; turned off meanwhile — not wanted
-    if (!this.pageImagesEnabled || await getThumbnail(bookmarkId).catch(() => undefined)) return;
-    await saveThumbnail(bookmarkId, image, 'page');
-    await this.#changed([bookmarkId]);
+    if (!this.pageImagesEnabled || !await bookmarkHasPage(bookmarkId, pageUrl)) return;
+    const saved = await saveThumbnailIf(bookmarkId, {blob: image, source: 'page', updatedAt: Date.now()}, (stored) => !stored);
+    if (saved) await this.#changed([bookmarkId]);
   }
 
   /** Turned off: the page pictures go, screenshots and the user's images stay */
   async clearPageImages(): Promise<void> {
     const removed: string[] = [];
     for (const id of await idbKeys('thumbnails')) {
-      if ((await getThumbnail(id).catch(() => undefined))?.source !== 'page') continue;
-      await deleteThumbnail(id);
-      removed.push(id);
+      if (await deleteThumbnailOf(id, 'page')) removed.push(id);
     }
     this.#pageImageAsked.clear();
     forgetMisses();
@@ -100,14 +116,25 @@ class ThumbnailsStore {
   }
 
   /** Page screenshots are taken by the service worker; site access is required */
-  capture(items: CaptureItem[]): Promise<void> {
+  capture(items: CaptureItem[], options: {keepCustom?: boolean; request?: string} = {}): Promise<void> {
     if (items.length === 0) return Promise.resolve();
     this.progress = {done: 0, total: items.length};
-    return sendMessage({type: 'capture-thumbnails', items});
+    return sendMessage({type: 'capture-thumbnails', items, ...options});
+  }
+
+  async captureFolder(items: CaptureItem[]): Promise<void> {
+    if (items.length === 0) return;
+    const request = ++this.#folderRequest;
+    this.progress = {done: 0, total: items.length};
+    const stored = await Promise.all(items.map(({id}) => getThumbnail(id).catch(() => undefined)));
+    if (request !== this.#folderRequest) return;
+    this.progress = null;
+    await this.capture(items.filter((_item, index) => stored[index]?.source !== 'custom'), {keepCustom: true});
   }
 
   /** Stops creating thumbnails; finished ones are kept */
   cancelCapture(): Promise<void> {
+    this.#folderRequest++;
     this.progress = null;
     return sendMessage({type: 'cancel-capture'});
   }
@@ -143,8 +170,7 @@ class ThumbnailsStore {
     for (const [oldId, thumbnail] of saved) {
       const newId = ids.get(oldId);
       if (!newId) continue;
-      await saveThumbnail(newId, thumbnail.blob, thumbnail.source);
-      restored.push(newId);
+      if (await saveThumbnailIf(newId, thumbnail, () => true)) restored.push(newId);
     }
     if (restored.length > 0) await this.#changed(restored);
   }

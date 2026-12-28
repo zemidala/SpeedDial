@@ -56,7 +56,7 @@ async function run<T>(
     const request = action(transaction.objectStore(storeName));
     // A write is complete only when the transaction commits: a successful request can still be lost
     // if the page is closed or reloaded before the commit
-    transaction.oncomplete = () => resolve(request.result as T);
+    transaction.oncomplete = () => resolve((request.error ? undefined : request.result) as T);
     transaction.onerror = () => reject(transaction.error ?? request.error);
     transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB transaction aborted'));
   });
@@ -72,6 +72,33 @@ export function idbSet(storeName: StoreName, key: string, value: unknown): Promi
 
 export function idbDelete(storeName: StoreName, key: string): Promise<void> {
   return run(storeName, 'readwrite', (store) => store.delete(key));
+}
+
+export async function idbUpdate<T>(
+  storeName: StoreName,
+  key: string,
+  change: (value: T | undefined) => T | null | undefined,
+  replaceUnreadable = false,
+): Promise<boolean> {
+  let written = false;
+  await run(storeName, 'readwrite', (store) => {
+    const request = store.get(key);
+    const apply = (value: T | undefined) => {
+      const next = change(value);
+      if (next === undefined) return;
+      written = true;
+      if (next === null) store.delete(key);
+      else store.put(next, key);
+    };
+    request.onsuccess = () => apply(request.result as T | undefined);
+    request.onerror = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (replaceUnreadable) apply(undefined);
+    };
+    return request;
+  });
+  return written;
 }
 
 export function idbUpdateAll<T>(storeName: StoreName, change: (value: T) => T): Promise<unknown> {

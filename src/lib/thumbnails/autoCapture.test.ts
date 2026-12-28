@@ -61,10 +61,23 @@ describe('needsScreenshot', () => {
     expect(needsScreenshot(thumbnail('custom', STALE_AFTER * 10), 'stale', now)).toBe(false);
   });
 
-  it('the page\'s preview picture is replaced by a screenshot in any mode', () => {
-    expect(needsScreenshot(thumbnail('page', 0), 'missing', now)).toBe(true);
-    expect(needsScreenshot(thumbnail('page', 0), 'stale', now)).toBe(true);
-    expect(needsScreenshot(thumbnail('page', 0), 'off', now)).toBe(false);
+  it('the page\'s preview picture stays in the "missing" mode and is replaced once old in the "stale" mode', () => {
+    expect(needsScreenshot(thumbnail('page', STALE_AFTER * 2), 'missing', now)).toBe(false);
+    expect(needsScreenshot(thumbnail('page', 0), 'stale', now)).toBe(false);
+    expect(needsScreenshot(thumbnail('page', STALE_AFTER + 1), 'stale', now)).toBe(true);
+    expect(needsScreenshot(thumbnail('page', STALE_AFTER + 1), 'off', now)).toBe(false);
+  });
+
+  it('a blank screenshot is taken again in any mode, but a custom image never is', () => {
+    expect(needsScreenshot({...thumbnail('capture', 0), flat: true}, 'missing', now)).toBe(true);
+    expect(needsScreenshot({...thumbnail('capture', 0), flat: true}, 'stale', now)).toBe(true);
+    expect(needsScreenshot({...thumbnail('capture', 0), flat: true}, 'off', now)).toBe(false);
+    expect(needsScreenshot({...thumbnail('custom', 0), flat: true}, 'stale', now)).toBe(false);
+  });
+
+  it('an unknown date (an older backup) counts as old', () => {
+    expect(needsScreenshot({blob: new Blob(), source: 'capture'}, 'stale', now)).toBe(true);
+    expect(needsScreenshot({blob: new Blob(), source: 'capture'}, 'missing', now)).toBe(false);
   });
 
   it('does nothing when turned off', () => {

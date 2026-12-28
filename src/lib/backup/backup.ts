@@ -5,7 +5,7 @@ import {t} from '../i18n/index.svelte';
 import {idbGet, idbSet} from '../idb';
 import {LOCAL_KEYS, type Settings, splitSettings} from '../settings/schema';
 import {loadSettings} from '../settings/storage';
-import {getThumbnail, saveThumbnail, type ThumbnailSource} from '../thumbnails/storage';
+import {getThumbnail, saveThumbnailIf, type ThumbnailSource} from '../thumbnails/storage';
 
 export const BACKUP_FORMAT = 'speeddial-backup';
 export const BACKUP_VERSION = 1;
@@ -23,7 +23,7 @@ export interface BackupNode {
   /** Absent for folders */
   url?: string;
   children?: BackupNode[];
-  thumbnail?: BackupImage & {source: ThumbnailSource};
+  thumbnail?: BackupImage & {source: ThumbnailSource; updatedAt?: number};
 }
 
 /** A browser root folder: bookmarks bar, other bookmarks… */
@@ -79,7 +79,10 @@ async function toBackupNode(node: chrome.bookmarks.BookmarkTreeNode, withImages:
   const result: BackupNode = {title: node.title};
   // A bookmark's thumbnail, or a folder's own picture
   const thumbnail = withImages ? await getThumbnail(node.id).catch(() => undefined) : undefined;
-  if (thumbnail) result.thumbnail = {...await blobToImage(thumbnail.blob), source: thumbnail.source};
+  if (thumbnail) {
+    const {blob, source, updatedAt} = thumbnail;
+    result.thumbnail = {...await blobToImage(blob), source, updatedAt};
+  }
   if (node.url !== undefined) {
     result.url = node.url;
   } else {
@@ -119,7 +122,7 @@ export async function createBackup(
 /** Fingerprint of the contents without the creation time: identical consecutive backups aren't uploaded */
 export async function backupFingerprint(backup: Backup): Promise<string> {
   const content = {...backup, createdAt: ''};
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(content)));
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(content, (key, value) => (key === 'updatedAt' ? undefined : value))));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
@@ -216,9 +219,15 @@ export async function restoreBookmarks(
 
 /** Thumbnail from the backup; a bookmark's own thumbnail isn't overwritten */
 async function saveThumbnailIfMissing(id: string, thumbnail: NonNullable<BackupNode['thumbnail']>): Promise<boolean> {
-  if (await getThumbnail(id).catch(() => undefined)) return false;
-  await saveThumbnail(id, imageToBlob(thumbnail), thumbnail.source);
-  return true;
+  return saveThumbnailIf(
+    id,
+    {blob: imageToBlob(thumbnail), source: thumbnail.source, updatedAt: thumbnailDate(thumbnail.updatedAt)},
+    (stored) => !stored,
+  );
+}
+
+export function thumbnailDate(value: unknown, now = Date.now()): number | undefined {
+  return typeof value === 'number' && value > 0 && value <= now ? value : undefined;
 }
 
 /** Background image from the backup */

@@ -85,3 +85,37 @@ export function isFlatImage(pixels: Uint8ClampedArray, tolerance = 6): boolean {
   }
   return true;
 }
+
+const DETAIL_CONTRAST = 24;
+const DETAIL_PIXELS = 64;
+
+function prevailingColor(pixels: Uint8ClampedArray): [number, number, number] {
+  const counts = new Map<number, number>();
+  let best = 0;
+  let bestCount = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    const color = (pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2];
+    const count = (counts.get(color) ?? 0) + 1;
+    counts.set(color, count);
+    if (count > bestCount) {
+      best = color;
+      bestCount = count;
+    }
+  }
+  return [best >> 16, (best >> 8) & 255, best & 255];
+}
+
+export function hasDetail(pixels: Uint8ClampedArray): boolean {
+  const [red, green, blue] = prevailingColor(pixels);
+  let different = 0;
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (
+      Math.abs(pixels[i] - red) > DETAIL_CONTRAST
+      || Math.abs(pixels[i + 1] - green) > DETAIL_CONTRAST
+      || Math.abs(pixels[i + 2] - blue) > DETAIL_CONTRAST
+    ) {
+      if (++different >= DETAIL_PIXELS) return true;
+    }
+  }
+  return false;
+}

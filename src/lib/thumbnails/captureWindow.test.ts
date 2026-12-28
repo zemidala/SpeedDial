@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {cornerBounds, isFlatImage, type TabStatusSource, waitForSettledLoad} from './captureWindow';
+import {cornerBounds, hasDetail, isFlatImage, type TabStatusSource, waitForSettledLoad} from './captureWindow';
 
 describe('waitForSettledLoad', () => {
   beforeEach(() => {
@@ -103,5 +103,26 @@ describe('isFlatImage', () => {
 
   it('anything drawn on it — not flat', () => {
     expect(isFlatImage(pixels([255, 255, 255], [255, 255, 255], [30, 30, 30]))).toBe(false);
+  });
+});
+
+describe('hasDetail', () => {
+  const page = (dark: number, total = 100_000) => {
+    const pixels = new Uint8ClampedArray(total * 4).fill(255);
+    for (let i = 0; i < dark; i++) pixels.set([30, 30, 30], i * 4);
+    return pixels;
+  };
+
+  it('a short word on an empty page counts, whatever the page size', () => {
+    expect(hasDetail(page(64))).toBe(true);
+    expect(hasDetail(page(64, 400_000))).toBe(true);
+  });
+
+  it('a few stray pixels, the very first one included, and compression noise don\'t', () => {
+    expect(hasDetail(page(0))).toBe(false);
+    expect(hasDetail(page(1))).toBe(false);
+    expect(hasDetail(page(63))).toBe(false);
+    const noise = new Uint8ClampedArray(100_000 * 4).map((_value, i) => 240 + (i % 13));
+    expect(hasDetail(noise)).toBe(false);
   });
 });

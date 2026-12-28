@@ -1,10 +1,11 @@
 // Page screenshots for thumbnails: the page opens in a separate window, gets captured, and the window closes
 import {t} from '../lib/i18n/index.svelte';
 import {resizeImage, THUMBNAIL_HEIGHT, THUMBNAIL_WIDTH} from '../lib/images';
-import {cornerBounds, HIDDEN_BOUNDS, isFlatImage, waitForSettledLoad} from '../lib/thumbnails/captureWindow';
-import {type CaptureItem, type CaptureProgress, sendMessage} from '../lib/messages';
+import {cornerBounds, HIDDEN_BOUNDS, waitForSettledLoad} from '../lib/thumbnails/captureWindow';
+import {isFlatPicture} from '../lib/thumbnails/flatPicture';
+import {type CaptureItem, type CaptureOutcome, type CaptureProgress, sendMessage} from '../lib/messages';
 import {loadSettings} from '../lib/settings/storage';
-import {saveThumbnail} from '../lib/thumbnails/storage';
+import {bookmarkHasPage, getThumbnail, isSameThumbnail, saveThumbnailIf} from '../lib/thumbnails/storage';
 
 const WINDOW_WIDTH = 1280;
 const WINDOW_HEIGHT = 800;
@@ -49,19 +50,10 @@ export function cancelCapture(): void {
   if (currentWindowId !== undefined) chrome.windows.remove(currentWindowId).catch(() => undefined);
 }
 
-/** A screenshot that came out flat (see isFlatImage) — checked on a small copy */
-async function isFlat(screenshot: Blob): Promise<boolean> {
-  const bitmap = await createImageBitmap(screenshot, {resizeWidth: 16, resizeHeight: 16});
-  const canvas = new OffscreenCanvas(16, 16);
-  const context = canvas.getContext('2d')!;
-  context.drawImage(bitmap, 0, 0);
-  bitmap.close();
-  return isFlatImage(context.getImageData(0, 0, 16, 16).data);
-}
-
 async function screenshotOf(windowId: number): Promise<Blob | null> {
   const dataUrl = await chrome.tabs.captureVisibleTab(windowId, {format: 'png'}).catch(() => null);
-  return dataUrl ? (await fetch(dataUrl)).blob() : null;
+  if (!dataUrl) return null;
+  return resizeImage(await (await fetch(dataUrl)).blob(), THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT, 'image/jpeg', 0.85);
 }
 
 /**
@@ -69,10 +61,11 @@ async function screenshotOf(windowId: number): Promise<Blob | null> {
  * screenshot itself it comes out into the corner of the user's browser window, still without focus: typing and
  * clicking go on undisturbed, and it's on the screen for the capture delay only.
  * A window without focus may land behind the others, and then the browser doesn't draw it: if the screenshot comes
- * out flat, the window takes focus for a moment, and focus goes back right after
+ * out flat, the window takes focus for a moment, and focus goes back right after. Flat again — there's no screenshot
  */
-async function captureOne(url: string, delaySeconds: number): Promise<Blob> {
+async function captureOne(url: string, delaySeconds: number, isCancelled: () => boolean): Promise<Blob> {
   const browserWindow = await chrome.windows.getLastFocused().catch(() => undefined);
+  if (isCancelled()) throw new Error('Cancelled');
   const window = await chrome.windows.create({url, type: 'popup', focused: false, ...HIDDEN_BOUNDS});
   const tabId = window?.tabs?.[0]?.id;
   if (!window?.id || tabId === undefined) throw new Error(t.errors.captureWindow);
@@ -80,6 +73,7 @@ async function captureOne(url: string, delaySeconds: number): Promise<Blob> {
   let tookFocus = false;
 
   try {
+    if (isCancelled()) throw new Error('Cancelled');
     await chrome.tabs.update(tabId, {muted: true}).catch(() => undefined);
     await waitForLoad(tabId);
     // Shown at full size: the page lays out for it and draws what waits to be seen (lazy images)
@@ -87,14 +81,15 @@ async function captureOne(url: string, delaySeconds: number): Promise<Blob> {
     await sleep(Math.max(MIN_SHOWN, delaySeconds * 1000));
 
     let screenshot = await screenshotOf(window.id);
-    if (!screenshot || await isFlat(screenshot)) {
+    if (!screenshot || await isFlatPicture(screenshot)) {
       tookFocus = true;
       await chrome.windows.update(window.id, {focused: true});
       await sleep(MIN_SHOWN);
-      screenshot = await screenshotOf(window.id) ?? screenshot;
+      screenshot = await screenshotOf(window.id);
+      if (!screenshot) throw new Error(t.errors.captureWindow);
+      if (await isFlatPicture(screenshot)) throw new Error('The page came out blank');
     }
-    if (!screenshot) throw new Error(t.errors.captureWindow);
-    return await resizeImage(screenshot, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT, 'image/jpeg', 0.85);
+    return screenshot;
   } finally {
     currentWindowId = undefined;
     await chrome.windows.remove(window.id).catch(() => undefined);
@@ -107,7 +102,12 @@ async function captureOne(url: string, delaySeconds: number): Promise<Blob> {
 // Captures run one at a time so their windows don't interfere with each other
 let queue: Promise<void> = Promise.resolve();
 
-export function captureThumbnails(items: CaptureItem[]): Promise<void> {
+interface CaptureOptions {
+  keepCustom?: boolean;
+  request?: string;
+}
+
+export function captureThumbnails(items: CaptureItem[], {keepCustom = false, request}: CaptureOptions = {}): Promise<void> {
   const batchGeneration = generation;
   const isCancelled = () => batchGeneration !== generation;
   // Capturing counts as started right away, not when the batch reaches the queue: a tab opened meanwhile must know about it
@@ -120,16 +120,31 @@ export function captureThumbnails(items: CaptureItem[]): Promise<void> {
     progress = {done, total};
     for (const {id, url} of items) {
       if (isCancelled()) break;
+      let outcome: CaptureOutcome = 'skipped';
       try {
-        const screenshot = await captureOne(url, captureDelay);
-        // A capture that finished after cancelling isn't saved
+        const before = await getThumbnail(id).catch(() => null);
         if (isCancelled()) break;
-        await saveThumbnail(id, screenshot, 'capture');
-        await sendMessage({type: 'thumbnails-changed', ids: [id]});
+        if (!keepCustom || (before !== null && before?.source !== 'custom')) {
+          const screenshot = await captureOne(url, captureDelay, isCancelled);
+          // A capture that finished after cancelling isn't saved
+          const saved = await bookmarkHasPage(id, url) && await saveThumbnailIf(
+            id,
+            {blob: screenshot, source: 'capture', updatedAt: Date.now(), flat: false},
+            (stored) => !isCancelled()
+              && (stored?.source !== 'custom' || (!keepCustom && isSameThumbnail(stored, before ?? undefined))),
+            !keepCustom,
+          );
+          if (saved) {
+            outcome = 'saved';
+            await sendMessage({type: 'thumbnails-changed', ids: [id]});
+          }
+        }
       } catch (error) {
+        outcome = 'failed';
         if (!isCancelled()) console.error('Failed to capture', url, error);
       }
       if (isCancelled()) break;
+      await sendMessage({type: 'capture-result', id, outcome, request});
       progress = {done: ++done, total};
       await sendMessage({type: 'capture-progress', done, total});
     }

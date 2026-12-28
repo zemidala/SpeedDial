@@ -15,6 +15,59 @@ test.beforeEach(async ({newtab, pageServer}) => {
 
 const thumbnailOf = (page: Page, title: string) => tile(page, title).locator('.tile__thumbnail');
 
+interface Stored {
+  source: string;
+  updatedAt?: number;
+  color: number[];
+}
+
+const idOf = async (page: Page, title: string) => (await tile(page, title).getAttribute('data-bookmark-id'))!;
+
+function putThumbnail(page: Page, id: string, color: string, source: string, updatedAt?: number) {
+  return page.evaluate(async ({id, color, source, updatedAt}) => {
+    const canvas = new OffscreenCanvas(800, 500);
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = color;
+    context.fillRect(0, 0, 800, 500);
+    const blob = await canvas.convertToBlob({type: 'image/jpeg'});
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('speeddial');
+      request.onsuccess = () => {
+        const transaction = request.result.transaction('thumbnails', 'readwrite');
+        transaction.objectStore('thumbnails').put({blob, source, ...(updatedAt === undefined ? {} : {updatedAt})}, id);
+        transaction.oncomplete = () => {
+          request.result.close();
+          resolve();
+        };
+        transaction.onerror = () => reject(transaction.error);
+      };
+    });
+    await chrome.runtime.sendMessage({type: 'thumbnails-changed', ids: [id]}).catch(() => undefined);
+  }, {id, color, source, updatedAt});
+}
+
+function storedThumbnail(page: Page, id: string): Promise<Stored | null> {
+  return page.evaluate(async (id) => {
+    const stored = await new Promise<{blob: Blob; source: string; updatedAt?: number} | undefined>((resolve) => {
+      const request = indexedDB.open('speeddial');
+      request.onsuccess = () => {
+        const get = request.result.transaction('thumbnails').objectStore('thumbnails').get(id);
+        get.onsuccess = () => {
+          request.result.close();
+          resolve(get.result);
+        };
+      };
+    });
+    if (!stored) return null;
+    const bitmap = await createImageBitmap(stored.blob);
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+    const context = canvas.getContext('2d')!;
+    context.drawImage(bitmap, 0, 0);
+    const pixel = context.getImageData(bitmap.width - 1, bitmap.height - 1, 1, 1).data;
+    return {source: stored.source, updatedAt: stored.updatedAt, color: [...pixel.slice(0, 3)]};
+  }, id);
+}
+
 /** The bookmark's "Icon…" dialog from the context menu */
 async function openIconDialog(page: Page, title: string) {
   await tile(page, title).click({button: 'right'});
@@ -172,7 +225,7 @@ test.describe('automatic thumbnails', () => {
   test.beforeEach(async ({context}) => {
     await context.route('https://auto.example/**', (route) => route.fulfill({
       contentType: 'text/html',
-      body: '<body style="margin:0;background:#e02000"><h1>Auto</h1></body>',
+      body: '<body style="margin:0;background:#e02000"><h1 style="text-align:center">Auto page</h1></body>',
     }));
   });
 
@@ -205,6 +258,78 @@ test.describe('automatic thumbnails', () => {
     expect(ratio).toBeCloseTo(1.6, 1);
   });
 
+  test('a blank page isn\'t saved and is tried again after a pause', async ({context, newtab}) => {
+    let body = '';
+    await context.route('https://slow.example/**', (route) => route.fulfill({
+      contentType: 'text/html', body: `<body style="margin:0;background:#fff">${body}</body>`,
+    }));
+    await seed(newtab, [{title: 'Slow', url: 'https://slow.example/'}]);
+    await expect(tile(newtab, 'Slow')).toBeVisible();
+    const id = await idOf(newtab, 'Slow');
+    const attempt = `autoCaptureAttempt:${id}`;
+
+    const site = await context.newPage();
+    await site.goto('https://slow.example/');
+    await expect.poll(() => newtab.evaluate(async (key) => key in await chrome.storage.session.get(key), attempt), {timeout: 15_000}).toBe(true);
+    expect(await storedThumbnail(newtab, id)).toBeNull();
+
+    body = '<h1 style="text-align:center">Ready now</h1>';
+    const lastTry = (minutes: number) => newtab.evaluate(
+      ({key, minutes}) => chrome.storage.session.set({[key]: Date.now() - minutes * 60 * 1000}), {key: attempt, minutes});
+    await lastTry(9);
+    await site.reload();
+    await site.waitForTimeout(3000);
+    expect(await storedThumbnail(newtab, id)).toBeNull();
+
+    await lastTry(11);
+    await site.reload();
+    await expect.poll(async () => (await storedThumbnail(newtab, id))?.source, {timeout: 15_000}).toBe('capture');
+  });
+
+  test('a blank screenshot saved earlier is replaced; a page picture and an own image aren\'t', async ({context, newtab}) => {
+    await seed(newtab, [
+      {title: 'Blank', url: 'https://auto.example/blank'},
+      {title: 'Cover', url: 'https://auto.example/cover'},
+      {title: 'Mine', url: 'https://auto.example/mine'},
+    ]);
+    await expect(tile(newtab, 'Mine')).toBeVisible();
+    const [blank, cover, mine] = [await idOf(newtab, 'Blank'), await idOf(newtab, 'Cover'), await idOf(newtab, 'Mine')];
+    await putThumbnail(newtab, blank, '#ffffff', 'capture', Date.now());
+    await putThumbnail(newtab, cover, '#0000ff', 'page', 1000);
+    await putThumbnail(newtab, mine, '#ffffff', 'custom', 1000);
+
+    const site = await context.newPage();
+    for (const path of ['mine', 'cover']) {
+      await site.goto(`https://auto.example/${path}`);
+      await site.waitForTimeout(2500);
+    }
+    await site.goto('https://auto.example/blank');
+    await expect.poll(async () => (await storedThumbnail(newtab, blank))?.color[1], {timeout: 15_000}).toBeLessThan(80);
+    expect(await storedThumbnail(newtab, cover)).toMatchObject({source: 'page', updatedAt: 1000});
+    expect(await storedThumbnail(newtab, mine)).toMatchObject({source: 'custom', updatedAt: 1000});
+  });
+
+  test('with refreshing on, an old page picture gives way to a screenshot', async ({context, newtab}) => {
+    await newtab.evaluate(() => chrome.storage.sync.set({settings: {autoCapture: 'stale'}}));
+    await newtab.reload();
+    await seed(newtab, [
+      {title: 'Old', url: 'https://auto.example/old'},
+      {title: 'Fresh', url: 'https://auto.example/fresh'},
+    ]);
+    await expect(tile(newtab, 'Fresh')).toBeVisible();
+    const [old, fresh] = [await idOf(newtab, 'Old'), await idOf(newtab, 'Fresh')];
+    const day = 24 * 60 * 60 * 1000;
+    await putThumbnail(newtab, old, '#0000ff', 'page', Date.now() - 8 * day);
+    await putThumbnail(newtab, fresh, '#0000ff', 'page', Date.now() - day);
+
+    const site = await context.newPage();
+    await site.goto('https://auto.example/fresh');
+    await site.waitForTimeout(2500);
+    await site.goto('https://auto.example/old');
+    await expect.poll(async () => (await storedThumbnail(newtab, old))?.source, {timeout: 15_000}).toBe('capture');
+    expect((await storedThumbnail(newtab, fresh))?.source).toBe('page');
+  });
+
   test('a custom image is kept; nothing happens when turned off', async ({context, newtab}) => {
     await seed(newtab, [
       {title: 'Auto', url: 'https://auto.example/'},
@@ -225,4 +350,116 @@ test.describe('automatic thumbnails', () => {
     await expect(thumbnailOf(newtab, 'Auto')).toHaveAttribute('src', custom!);
     await expect(thumbnailOf(newtab, 'Off')).toHaveCount(0);
   });
+});
+
+test('the refresh button leaves the user\'s own images alone', async ({newtab, pageServer}) => {
+  await newtab.evaluate((url) => chrome.bookmarks.create({parentId: '1', title: 'Mine', url}), `${pageServer}mine`);
+  const mine = await idOf(newtab, 'Mine');
+  await putThumbnail(newtab, mine, '#00ff00', 'custom', 1000);
+
+  await newtab.getByRole('button', {name: 'Обновить миниатюры'}).click();
+  await expect(thumbnailOf(newtab, 'Shot')).toBeVisible({timeout: 30_000});
+  await expect(newtab.getByRole('button', {name: 'Обновить миниатюры'})).toBeVisible({timeout: 30_000});
+  expect(await storedThumbnail(newtab, mine)).toMatchObject({source: 'custom', updatedAt: 1000});
+});
+
+test('a page that comes out blank keeps the previous picture', async ({context, newtab}) => {
+  await context.route('https://blank.example/**', (route) => route.fulfill({
+    contentType: 'text/html', body: '<body style="margin:0;background:#fff"></body>',
+  }));
+  await newtab.evaluate(() => chrome.bookmarks.create({parentId: '1', title: 'Blank', url: 'https://blank.example/'}));
+  const id = await idOf(newtab, 'Blank');
+  await putThumbnail(newtab, id, '#0000ff', 'capture', 1000);
+
+  const dialog = await openIconDialog(newtab, 'Blank');
+  await dialog.getByRole('button', {name: 'Сделать снимок страницы'}).click();
+  await expect(dialog.getByRole('alert')).toHaveText('Снимок сделать не удалось: страница не открылась или осталась пустой', {timeout: 30_000});
+  expect(await storedThumbnail(newtab, id)).toMatchObject({source: 'capture', updatedAt: 1000});
+});
+
+test('a failed screenshot asked for in another tab doesn\'t end this one', async ({newtab}) => {
+  const settings = await openSettings(newtab, 'Общие');
+  await settings.getByLabel('Задержка перед снимком').fill('3');
+  await settings.getByRole('button', {name: 'Готово'}).click();
+  const id = await idOf(newtab, 'Shot');
+
+  const dialog = await openIconDialog(newtab, 'Shot');
+  await dialog.getByRole('button', {name: 'Сделать снимок страницы'}).click();
+  await expect.poll(() => newtab.evaluate(async () => (await chrome.windows.getAll()).length)).toBe(2);
+  const other = await newtab.context().newPage();
+  await other.goto(newtab.url());
+  await other.evaluate((id) => chrome.runtime.sendMessage({type: 'capture-result', id, outcome: 'failed', request: 'other'}).catch(() => undefined), id);
+  await other.close();
+  await newtab.waitForTimeout(300);
+  await expect(dialog.getByRole('alert')).toHaveCount(0);
+  await expect.poll(async () => (await storedThumbnail(newtab, id))?.source, {timeout: 30_000}).toBe('capture');
+  await expect(newtab.getByRole('dialog')).toHaveCount(2);
+});
+
+test('a thumbnail that can\'t be read is replaced only by a screenshot asked for in the dialog', async ({context, newtab}) => {
+  const id = await idOf(newtab, 'Shot');
+  await putThumbnail(newtab, id, '#00ff00', 'custom', 1000);
+  await context.serviceWorkers()[0].evaluate((id) => {
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (this: IDBObjectStore, key) {
+      return this.name === 'thumbnails' && key === id ? this.add({}, id) : get.call(this, key);
+    };
+  }, id);
+
+  await newtab.evaluate(({id, url}) => chrome.runtime.sendMessage({type: 'capture-thumbnails', items: [{id, url}], keepCustom: true})
+    .catch(() => undefined), {id, url: (await newtab.evaluate((id) => chrome.bookmarks.get(id), id))[0].url});
+  await newtab.waitForTimeout(3000);
+  expect(await storedThumbnail(newtab, id)).toMatchObject({source: 'custom', updatedAt: 1000});
+
+  const dialog = await openIconDialog(newtab, 'Shot');
+  await dialog.getByRole('button', {name: 'Сделать снимок страницы'}).click();
+  await expect.poll(async () => (await storedThumbnail(newtab, id))?.source, {timeout: 30_000}).toBe('capture');
+});
+
+test('an own image set while the folder is being captured stays', async ({newtab}) => {
+  const settings = await openSettings(newtab, 'Общие');
+  await settings.getByLabel('Задержка перед снимком').fill('3');
+  await settings.getByRole('button', {name: 'Готово'}).click();
+  const id = await idOf(newtab, 'Shot');
+
+  await newtab.getByRole('button', {name: 'Обновить миниатюры'}).click();
+  await expect.poll(() => newtab.evaluate(async () => (await chrome.windows.getAll()).length)).toBe(2);
+  await putThumbnail(newtab, id, '#00ff00', 'custom', 1000);
+  await expect(newtab.getByRole('button', {name: 'Обновить миниатюры'})).toBeVisible({timeout: 30_000});
+  expect(await storedThumbnail(newtab, id)).toMatchObject({source: 'custom', updatedAt: 1000});
+});
+
+test('an address changed while the screenshot was being taken: it isn\'t saved', async ({newtab, pageServer}) => {
+  const settings = await openSettings(newtab, 'Общие');
+  await settings.getByLabel('Задержка перед снимком').fill('3');
+  await settings.getByRole('button', {name: 'Готово'}).click();
+  const id = await idOf(newtab, 'Shot');
+
+  await newtab.getByRole('button', {name: 'Обновить миниатюры'}).click();
+  await expect.poll(() => newtab.evaluate(async () => (await chrome.windows.getAll()).length)).toBe(2);
+  await newtab.evaluate(({id, url}) => chrome.bookmarks.update(id, {url}), {id, url: `${pageServer}elsewhere`});
+  await expect(newtab.getByRole('button', {name: 'Обновить миниатюры'})).toBeVisible({timeout: 30_000});
+  expect(await storedThumbnail(newtab, id)).toBeNull();
+});
+
+test('the "Icon" dialog says where the picture is from and when it was made', async ({newtab}) => {
+  const id = await idOf(newtab, 'Shot');
+  await putThumbnail(newtab, id, '#0000ff', 'capture', new Date(2025, 11, 12, 12).getTime());
+  await newtab.reload();
+  const dialog = await openIconDialog(newtab, 'Shot');
+  await expect(dialog.getByText('Снимок страницы, 12 декабря 2025 г.', {exact: true})).toBeVisible();
+
+  await putThumbnail(newtab, id, '#0000ff', 'page');
+  await newtab.reload();
+  await expect((await openIconDialog(newtab, 'Shot')).getByText('Картинка со страницы', {exact: true})).toBeVisible();
+});
+
+test('undoing a deletion keeps the date of the thumbnail', async ({newtab}) => {
+  await putThumbnail(newtab, await idOf(newtab, 'Shot'), '#0000ff', 'capture', 1000);
+  await tile(newtab, 'Shot').click({button: 'right'});
+  await newtab.getByRole('menuitem', {name: 'Удалить', exact: true}).click();
+  await expect(tile(newtab, 'Shot')).toHaveCount(0);
+  await newtab.getByRole('button', {name: 'Отменить'}).click();
+  await expect(thumbnailOf(newtab, 'Shot')).toBeVisible();
+  expect(await storedThumbnail(newtab, await idOf(newtab, 'Shot'))).toMatchObject({source: 'capture', updatedAt: 1000});
 });
