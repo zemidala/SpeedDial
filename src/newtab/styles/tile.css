@@ -10,7 +10,7 @@
   padding: 0;
   border: none;
   background: none;
-  color: var(--text);
+  color: var(--page-text, var(--text));
   font: inherit;
   text-align: center;
   text-decoration: none;
@@ -90,8 +90,20 @@
   stroke-width: 1.75;
 }
 
+.tile--broken {
+  --title-muted: var(--tile-text);
+}
+
+.tile--broken:is(.tile--title-bottom-outside, .tile--title-top-outside) {
+  --title-muted: var(--page-text);
+}
+
+.page--background-image .tile--broken:is(.tile--title-bottom-outside, .tile--title-top-outside) {
+  --title-muted: #fff;
+}
+
 .tile--broken .tile__title-text {
-  color: var(--text-muted);
+  color: var(--title-muted, var(--text-muted));
   text-decoration: line-through;
   text-decoration-color: color-mix(in oklab, var(--danger) 70%, transparent);
 }
@@ -212,18 +224,26 @@
 
 /* Back and Add: service tiles without a background */
 .tile--action {
-  color: var(--text-muted);
+  color: var(--page-text, var(--text-muted));
 }
 
 .tile--action .tile__card {
   border-style: dashed;
+  border-color: var(--page-line, var(--border));
   background: transparent;
   box-shadow: none;
-  color: var(--text-muted);
+  color: var(--page-text, var(--text-muted));
+}
+
+.page--background-image .tile--action:not(:hover, :focus-visible) .tile__card {
+  border-color: rgb(255 255 255 / 0.6);
+  color: #fff;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.8));
 }
 
 .tile--action:hover .tile__card,
 .tile--action:focus-visible .tile__card {
+  border-color: var(--border);
   background: var(--surface);
   color: var(--text);
 }
@@ -286,6 +306,7 @@
 }
 
 .tile__skeleton-line {
+  background: color-mix(in oklab, currentColor 7%, transparent);
   width: 55%;
   height: 12px;
   margin: 4px 0;

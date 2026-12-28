@@ -76,6 +76,7 @@ export function paletteCss(preset: Pick<ThemePreset, 'light' | 'dark'>): string 
 }
 
 const MIN_CONTRAST = 4.5; // WCAG AA for normal text
+const HOVER_CONTRAST = 1.11;
 
 // Dark grey that light backgrounds are softened towards
 const DIM_BASE = '#23272e';
@@ -150,9 +151,10 @@ export function customPreset(accent: string, tint: string): ThemePreset {
   const lightSurface = mixColors('#ffffff', tint, 0.03);
   const lightTile = mixColors('#ffffff', tint, 0.05);
   const lightFolder = mixColors('#ffffff', accent, 0.14);
+  const lightHover = ensureContrast(mixColors(lightSurface, tint, 0.1), lightSurface, HOVER_CONTRAST);
   const lightText = ensureContrast(mixColors('#16181c', tint, 0.15), mixColors('#ffffff', tint, 0.16), MIN_CONTRAST);
   // The accent reads both as a link on a panel and as a button background with white text
-  const lightAccent = ensureContrast(ensureContrast(accent, mixColors(lightSurface, tint, 0.1), MIN_CONTRAST), '#ffffff', MIN_CONTRAST);
+  const lightAccent = ensureContrast(ensureContrast(accent, lightHover, MIN_CONTRAST), '#ffffff', MIN_CONTRAST);
 
   const darkSurface = mixColors('#1e2025', tint, 0.1);
   const darkTile = mixColors('#23262c', tint, 0.1);
@@ -169,9 +171,9 @@ export function customPreset(accent: string, tint: string): ThemePreset {
       pageTo: mixColors('#ffffff', tint, 0.16),
       surface: lightSurface,
       surfaceMuted: mixColors(lightSurface, tint, 0.06),
-      surfaceHover: mixColors(lightSurface, tint, 0.1),
+      surfaceHover: lightHover,
       text: lightText,
-      textMuted: ensureContrast(mixColors(lightText, lightSurface, 0.35), mixColors(lightSurface, tint, 0.1), MIN_CONTRAST),
+      textMuted: ensureContrast(mixColors(lightText, lightSurface, 0.35), lightHover, MIN_CONTRAST),
       accent: lightAccent,
       accentHover: mixColors(lightAccent, '#000000', 0.15),
       accentText: '#ffffff',

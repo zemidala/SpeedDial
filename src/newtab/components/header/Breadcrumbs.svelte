@@ -83,6 +83,8 @@
   }
 
   .breadcrumbs__separator {
+    width: calc-size(auto, round(up, size, 4px));
+    text-align: center;
     color: var(--text-muted);
   }
 </style>

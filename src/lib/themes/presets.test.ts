@@ -138,6 +138,17 @@ describe('softened light theme', () => {
     }
   });
 
+  it('a hovered item stands out from the panel, whatever the tint', () => {
+    for (const tint of ['#ffffff', '#fffff0', '#808080', '#000000', '#ffff00', '#aa00aa']) {
+      const preset = customPreset('#6750a4', tint);
+      for (const amount of [0, 0.1, 0.15]) {
+        const {surface, surfaceHover} = dimLightPalette(preset.light, amount);
+        expect(contrastRatio(surface, surfaceHover), `${tint}, ${amount}`).toBeGreaterThan(1.08);
+      }
+      expect(contrastRatio(preset.dark.surface, preset.dark.surfaceHover), `${tint}, dark`).toBeGreaterThan(1.08);
+    }
+  });
+
   it('backgrounds darken, icon plates half as much', () => {
     const light = THEME_PRESETS[0].light;
     const dimmed = dimLightPalette(light, 0.2);

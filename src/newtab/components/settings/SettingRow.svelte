@@ -97,4 +97,12 @@
   .setting-row__control > :global(.button) {
     white-space: nowrap;
   }
+
+  @media (max-width: 760px) {
+    .setting-row__control > :global(.button) {
+      min-width: 0;
+      text-align: center;
+      white-space: normal;
+    }
+  }
 </style>

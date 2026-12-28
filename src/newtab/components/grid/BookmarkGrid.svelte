@@ -459,7 +459,12 @@
   .bookmark-grid__empty {
     grid-column: 1 / -1;
     margin: 40px 0;
-    color: var(--text-muted);
+    color: var(--page-text, var(--text-muted));
     text-align: center;
+  }
+
+  :global(.page--background-image) .bookmark-grid__empty {
+    color: #fff;
+    text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
   }
 </style>

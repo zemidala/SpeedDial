@@ -70,14 +70,15 @@
     <button type="button" class="button button--primary" onclick={open}>{t.popup.open}</button>
     <button type="button" class="button popup__settings" onclick={openSettings}>
       <Icon name="settings"/>
-      {t.common.settings}
+      <span>{t.common.settings}</span>
     </button>
   </div>
 </main>
 
 <style>
   :global(body) {
-    width: 340px;
+    width: max(340px, 21.25rem);
+    width: max(340px, round(up, 21.25rem, 4px));
     height: auto;
     margin: 0;
     padding: 0;
@@ -159,6 +160,10 @@
     justify-content: center;
     padding-inline: 12px;
     white-space: nowrap;
+  }
+
+  .popup__settings span {
+    width: calc-size(auto, round(up, size, 2px));
   }
 
   .popup__settings :global(svg) {

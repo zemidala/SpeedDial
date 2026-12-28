@@ -143,7 +143,7 @@
   }
 
   .duplicates__group {
-    padding: 12px;
+    padding: 12px 12px 8px;
     border: 1px solid var(--border);
     border-radius: var(--radius-small);
     background: var(--field-bg);

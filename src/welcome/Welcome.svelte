@@ -30,6 +30,17 @@
 </main>
 
 <style>
+  :global(html) {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--text) 30%, transparent) transparent;
+  }
+
+  :global(body) {
+    height: auto;
+    min-height: 100vh;
+    overflow: auto;
+  }
+
   .welcome {
     display: flex;
     flex-direction: column;

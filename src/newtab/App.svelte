@@ -1,7 +1,7 @@
 <script lang="ts">
   import {MediaQuery} from 'svelte/reactivity';
   import {background} from '../lib/background.svelte';
-  import {readableTextColor} from '../lib/color';
+  import {ensureContrast, readableTextColor} from '../lib/color';
   import {dragDrop} from '../lib/dragDrop.svelte';
   import {FONT_SCALES, TITLE_FONT_SIZES, TITLE_JUSTIFY} from '../lib/fonts';
   import {currentLanguage, setLanguage, t} from '../lib/i18n/index.svelte';
@@ -128,6 +128,14 @@
     body.classList.toggle('page--background-color', type === 'color');
     body.classList.toggle('page--background-image', image !== null);
     body.style.setProperty('--page-background-color', backgroundColor);
+    if (type === 'color') {
+      const text = ensureContrast(readableTextColor(backgroundColor), backgroundColor, 4.5);
+      body.style.setProperty('--page-text', text);
+      body.style.setProperty('--page-line', `color-mix(in oklab, ${text} 50%, transparent)`);
+    } else {
+      body.style.removeProperty('--page-text');
+      body.style.removeProperty('--page-line');
+    }
     body.style.setProperty('--page-background-blur', `${backgroundBlur}px`);
     body.style.setProperty('--page-background-dim', String(backgroundDim / 100));
     if (image) body.style.setProperty('--page-background-image', `url("${image}")`);
@@ -252,7 +260,7 @@
     padding: 8px;
     overflow-y: auto;
     scrollbar-width: thin;
-    scrollbar-color: color-mix(in oklab, var(--text) 30%, transparent) transparent;
+    scrollbar-color: color-mix(in oklab, var(--page-text, var(--text)) 30%, transparent) transparent;
   }
 
   /* The grid is centred in the free space below the panel; "safe" keeps a tall grid from being cut at the top */
