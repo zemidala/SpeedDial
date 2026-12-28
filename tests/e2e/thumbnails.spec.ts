@@ -352,6 +352,36 @@ test.describe('automatic thumbnails', () => {
   });
 });
 
+test('a tile with a thumbnail never flashes its icon', async ({context, newtab}) => {
+  await putThumbnail(newtab, await idOf(newtab, 'Shot'), '#0000ff', 'capture', 1000);
+  const next = await context.newPage();
+  await next.addInitScript(() => {
+    new MutationObserver((changes) => {
+      for (const {addedNodes} of changes) {
+        for (const node of addedNodes) {
+          if (!(node instanceof Element)) continue;
+          for (const icon of [node, ...node.querySelectorAll('*')]) {
+            if (icon.matches('.tile[href] .tile__visual .site-icon')) document.documentElement.dataset.flashed = 'yes';
+          }
+        }
+      }
+    }).observe(document, {childList: true, subtree: true});
+  });
+  await next.goto(newtab.url());
+  await expect(thumbnailOf(next, 'Shot')).toBeVisible();
+  expect(await next.evaluate(() => document.documentElement.dataset.flashed)).toBeUndefined();
+});
+
+test('a storage that never answers doesn\'t leave the tiles empty', async ({context, newtab}) => {
+  await newtab.evaluate(() => chrome.storage.sync.set({settings: {siteIcons: true}}));
+  const next = await context.newPage();
+  await next.addInitScript(() => {
+    IDBFactory.prototype.open = () => ({}) as IDBOpenDBRequest;
+  });
+  await next.goto(newtab.url());
+  await expect(tile(next, 'Shot').locator('.site-icon')).toHaveClass(/site-icon--letter/);
+});
+
 test('the refresh button leaves the user\'s own images alone', async ({newtab, pageServer}) => {
   await newtab.evaluate((url) => chrome.bookmarks.create({parentId: '1', title: 'Mine', url}), `${pageServer}mine`);
   const mine = await idOf(newtab, 'Mine');

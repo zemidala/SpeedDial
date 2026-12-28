@@ -66,6 +66,45 @@ export function idbGet<T>(storeName: StoreName, key: string): Promise<T | undefi
   return run(storeName, 'readonly', (store) => store.get(key));
 }
 
+interface PendingGet {
+  key: string;
+  resolve(value: unknown): void;
+  reject(error: unknown): void;
+}
+
+const pendingGets = new Map<StoreName, PendingGet[]>();
+
+async function readTogether(storeName: StoreName): Promise<void> {
+  const gets = pendingGets.get(storeName) ?? [];
+  pendingGets.delete(storeName);
+  try {
+    const store = (await openDb()).transaction(storeName, 'readonly').objectStore(storeName);
+    for (const {key, resolve, reject} of gets) {
+      const request = store.get(key);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = (event) => {
+        event.preventDefault();
+        reject(request.error);
+      };
+    }
+  } catch (error) {
+    for (const {reject} of gets) reject(error);
+  }
+}
+
+export function idbGetTogether<T>(storeName: StoreName, key: string): Promise<T | undefined> {
+  return new Promise((resolve, reject) => {
+    const get: PendingGet = {key, resolve: resolve as (value: unknown) => void, reject};
+    const waiting = pendingGets.get(storeName);
+    if (waiting) {
+      waiting.push(get);
+      return;
+    }
+    pendingGets.set(storeName, [get]);
+    queueMicrotask(() => void readTogether(storeName));
+  });
+}
+
 export function idbSet(storeName: StoreName, key: string, value: unknown): Promise<void> {
   return run(storeName, 'readwrite', (store) => store.put(value, key));
 }

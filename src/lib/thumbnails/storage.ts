@@ -1,5 +1,5 @@
 // Storing bookmark thumbnails in IndexedDB. No Svelte — also used in the service worker.
-import {idbClear, idbDelete, idbGet, idbSet, idbUpdate} from '../idb';
+import {idbClear, idbDelete, idbGet, idbGetTogether, idbSet, idbUpdate} from '../idb';
 import {pageKey} from '../url';
 
 /** capture — a screenshot; custom — the user's image; page — the picture the page declares for link previews */
@@ -14,6 +14,10 @@ export interface StoredThumbnail {
 
 export function getThumbnail(bookmarkId: string): Promise<StoredThumbnail | undefined> {
   return idbGet<StoredThumbnail>('thumbnails', bookmarkId);
+}
+
+export function getThumbnailTogether(bookmarkId: string): Promise<StoredThumbnail | undefined> {
+  return idbGetTogether<StoredThumbnail>('thumbnails', bookmarkId);
 }
 
 export function saveThumbnail(bookmarkId: string, blob: Blob, source: ThumbnailSource): Promise<void> {

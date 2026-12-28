@@ -46,6 +46,41 @@ test('a large site icon fills the plate and comes from the cache', async ({conte
   await expect(tile(newtab, 'HQ').locator('.site-icon__image')).toHaveAttribute('src', /^blob:/);
 });
 
+test('the next tab shows icons without analysing them again', async ({context, newtab}) => {
+  await serveSite(context, 'https://hq.example', {
+    '/': {type: 'text/html', body: '<link rel="apple-touch-icon" href="/touch.png">'},
+    '/touch.png': {type: 'image/png', body: await makePng(newtab, 180, '#d03030')},
+  });
+  await enableSiteIcons(context, newtab);
+  await seed(newtab, [{title: 'HQ', url: 'https://hq.example/'}, {title: 'Letter', url: 'https://letter.invalid/'}]);
+  await expect(tile(newtab, 'HQ').locator('.site-icon')).toHaveClass(/site-icon--cover/);
+  await expect(tile(newtab, 'Letter').locator('.site-icon')).toHaveClass(/site-icon--letter/);
+  await expect.poll(() => newtab.evaluate(() => new Promise<unknown[]>((resolve) => {
+    const request = indexedDB.open('speeddial');
+    request.onsuccess = () => {
+      const get = request.result.transaction('files').objectStore('files').get('icon-analysis');
+      get.onsuccess = () => {
+        request.result.close();
+        resolve(Object.keys(get.result?.items ?? {}).map((key) => key.split(':')[0]));
+      };
+    };
+  }))).toEqual(expect.arrayContaining(['site', 'browser']));
+
+  const next = await context.newPage();
+  await next.addInitScript(() => {
+    const read = OffscreenCanvasRenderingContext2D.prototype.getImageData;
+    OffscreenCanvasRenderingContext2D.prototype.getImageData = function (...args) {
+      document.documentElement.dataset.analysed = 'yes';
+      return read.apply(this, args as Parameters<typeof read>);
+    };
+  });
+  await next.goto(newtab.url());
+  await expect(tile(next, 'HQ').locator('.site-icon')).toHaveClass(/site-icon--cover/);
+  expect(await tile(next, 'HQ').evaluate((el) => el.style.getPropertyValue('--icon-color'))).toBe('#d03030');
+  await expect(tile(next, 'Letter').locator('.site-icon')).toHaveText('L');
+  expect(await next.evaluate(() => document.documentElement.dataset.analysed)).toBeUndefined();
+});
+
 test('the largest image from an .ico', async ({context, newtab}) => {
   // The .ico size isn't declared, and inside there's a 256×256 version.
   // The path isn't /favicon.ico: Playwright doesn't intercept requests to it

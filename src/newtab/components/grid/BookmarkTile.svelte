@@ -30,8 +30,9 @@
   ].filter(Boolean).join('\n'));
   // The thumbnail can be switched off for this bookmark in the "Icon" dialog — then the site icon is shown
   const hasThumbnail = $derived(Boolean(thumbnail.url) && !broken && !iconOnly.get(bookmark.id));
+  const showsIcon = $derived(!hasThumbnail && (thumbnail.loaded || Boolean(iconOnly.get(bookmark.id))));
   // "By the logo" paints the whole picture area itself — a tint would show only around the name
-  const tint = $derived(iconTint && !hasThumbnail && iconStyle !== 'smart' ? icon.info?.color : null);
+  const tint = $derived(iconTint && showsIcon && iconStyle !== 'smart' ? icon.info?.color : null);
 
   // No thumbnail: the picture the page declares for link previews stands in, if that's turned on. Not for a bookmark
   // switched to its icon or marked broken — the picture wouldn't be shown anyway
@@ -45,7 +46,7 @@
   // itself (SiteIcon); no colour is guessed from the icon's edges — a guess never quite matches the image
   // (a band of another shade beside gradients) and differs between browsers
   const fillColor = $derived.by(() => {
-    if (iconStyle !== 'fill' || hasThumbnail || icon.info) return null;
+    if (iconStyle !== 'fill' || !showsIcon || icon.info) return null;
     return icon.loaded ? hashColor(siteName(url)) : null;
   });
 
@@ -75,7 +76,7 @@
       <span class="tile__broken" aria-hidden="true"><Icon name="linkOff" size={24}/></span>
     {:else if hasThumbnail}
       <img class="tile__thumbnail" src={thumbnail.url} alt="">
-    {:else}
+    {:else if showsIcon}
       <SiteIcon entry={icon} appearance={iconStyle}/>
     {/if}
   {/snippet}

@@ -101,6 +101,17 @@ test('a square picture doesn\'t take the place of a wide one that is unavailable
   await expect(tile(newtab, 'Busy').locator('.tile__thumbnail')).toBeVisible();
 });
 
+test('a square picture is taken when the other one can\'t be reached at all', async ({context, newtab}) => {
+  await serveSite(context, 'https://half.example', {
+    '/': {type: 'text/html', body: page('https://gone.example/cover.png', '/logo.png')},
+    '/logo.png': {type: 'image/png', body: await makePng(newtab, 512, '#30d030')},
+  });
+  await context.route('https://gone.example/**', (route) => route.abort());
+  await enablePageImages(context, newtab);
+  await seed(newtab, [{title: 'Half', url: 'https://half.example/'}]);
+  await expect(tile(newtab, 'Half').locator('.tile__thumbnail')).toBeVisible();
+});
+
 test('off by default: the site isn\'t asked', async ({context, newtab}) => {
   let asked = false;
   await context.route('https://quiet.example/**', (route) => {

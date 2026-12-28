@@ -16,7 +16,7 @@
   const picture = $derived(item.url ? null : thumbnails.get(item.id));
   const broken = $derived(item.url ? brokenLinks.get(item.id) : undefined);
   /** A subfolder without a picture of its own — drawn in the chosen style */
-  const plainFolder = $derived(!item.url && !picture?.url);
+  const plainFolder = $derived(Boolean(picture?.loaded) && !picture?.url);
 
   /** "Its contents": the subfolder's first sites, updated together with the bookmarks */
   const CONTENTS_SIZE = 4;
@@ -54,19 +54,19 @@
     {/if}
   {:else if picture?.url}
     <img class="preview-cell__picture" src={picture.url} alt="">
-  {:else if style === 'letter'}
+  {:else if plainFolder && style === 'letter'}
     <!-- The letter sits in a folder shape: not to be taken for a site without an icon -->
     <span class="preview-cell__lettered">
       <Icon name="folder" class="preview-cell__folder-icon"/>
       <span class="preview-cell__letter">{(item.title.trim().charAt(0) || '?').toUpperCase()}</span>
     </span>
-  {:else if style === 'contents' && contents.length > 0}
+  {:else if plainFolder && style === 'contents' && contents.length > 0}
     <span class="preview-cell__contents">
       {#each contents as child (child.id)}
         <SiteIcon entry={icons.get(child.url!)} appearance="mini" surface="folder"/>
       {/each}
     </span>
-  {:else}
+  {:else if plainFolder}
     <!-- A subfolder — the icon fills the cell so it stands out from sites right away -->
     <Icon name="folder" class="preview-cell__folder-icon"/>
   {/if}

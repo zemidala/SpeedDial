@@ -71,6 +71,7 @@ export async function fetchPageImage(pageUrl: string): Promise<{image: Blob | nu
   const deadline = Date.now() + ALL_IMAGES_TIMEOUT;
   let spare: Blob | null = null;
   let final = true;
+  let unreachable = false;
   for (const imageUrl of pickPageImages(metas, baseUrl)) {
     const timeout = Math.min(IMAGE_TIMEOUT, deadline - Date.now());
     if (timeout <= 0) {
@@ -80,6 +81,8 @@ export async function fetchPageImage(pageUrl: string): Promise<{image: Blob | nu
     const answer = await loadImage(imageUrl, timeout);
     if (answer === 'retry') {
       final = false;
+    } else if (answer === 'unreachable') {
+      unreachable = true;
     } else if (answer?.fit === 'cover') {
       return {image: await coverTop(answer.blob, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT), final: true};
     } else if (answer) {
@@ -87,10 +90,10 @@ export async function fetchPageImage(pageUrl: string): Promise<{image: Blob | nu
     }
   }
   if (spare && final) return {image: await coverCenter(spare, THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT), final: true};
-  return {image: null, final};
+  return {image: null, final: final && !unreachable};
 }
 
-async function loadImage(url: string, timeout: number): Promise<{blob: Blob; fit: 'cover' | 'spare'} | 'retry' | null> {
+async function loadImage(url: string, timeout: number): Promise<{blob: Blob; fit: 'cover' | 'spare'} | 'retry' | 'unreachable' | null> {
   let blob: Blob;
   try {
     // No cookies: only the public picture is needed
@@ -101,8 +104,8 @@ async function loadImage(url: string, timeout: number): Promise<{blob: Blob; fit
       return isTemporary(response.status) ? 'retry' : null;
     }
     blob = await response.blob();
-  } catch {
-    return 'retry';
+  } catch (error) {
+    return error instanceof TypeError ? 'unreachable' : 'retry';
   }
   if (blob.size > MAX_IMAGE_BYTES) return null;
   try {

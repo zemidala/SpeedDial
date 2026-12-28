@@ -2,9 +2,10 @@ import {MediaQuery} from 'svelte/reactivity';
 import {analyzePixels, effectiveResolution, meanDifference} from './color';
 import {extractLargestIcoImage, isIco} from './ico';
 import {VECTOR_SIZE} from './iconCandidates';
+import {analysisKey, forgetAnalyses, type IconAnalysis, loadAnalyses, rememberAnalysis, STORAGE_PATIENCE} from './iconAnalysis';
 import {type CachedSiteIcon, storedIconTtl, updateStoredIcon} from './storedIcon';
 import {analyzeLayout, cutOutBackground, type IconLayout} from './iconLayout';
-import {idbClear, idbDelete, idbGet, idbSet, idbUpdateAll} from './idb';
+import {idbClear, idbDelete, idbGet, idbGetTogether, idbSet, idbUpdateAll} from './idb';
 import {buildLogoUrl, logoTemplate, UNKNOWN_SITE_URL} from './logoServices';
 import {permissions} from './permissions.svelte';
 import {settings} from './settings/store.svelte';
@@ -82,20 +83,39 @@ function measureResolution(img: HTMLImageElement): number {
 
 interface AnalyzeOptions {
   vector?: boolean;
+  blob?: Blob;
   /** The source's placeholder for unknown sites — such an icon isn't shown */
-  placeholder?: Uint8ClampedArray | null;
+  placeholder?: () => Promise<Uint8ClampedArray | null | undefined>;
+  service?: string;
 }
 
+const readBlob = (src: string) => fetch(src).then((response) => (response.ok ? response.blob() : null)).catch(() => null);
+
 /** null — the image didn't load or it's the "no icon" placeholder */
-async function analyze(src: string, source: IconSource, {vector = false, placeholder}: AnalyzeOptions = {}): Promise<IconInfo | null> {
+async function analyze(src: string, source: IconSource, {vector = false, blob, placeholder, service = ''}: AnalyzeOptions = {}): Promise<IconInfo | null> {
+  let copy: string | null = null;
   try {
-    const img = await loadImage(src);
+    const image = blob ?? await readBlob(src);
+    const key = image && await analysisKey(image, source + service, vector).catch(() => null);
+    const known = key ? (await loadAnalyses()).get(key) : undefined;
+    if (known !== undefined) return known && {src, source, vector, ...known};
+
+    if (image && !blob) copy = URL.createObjectURL(image);
+    const img = await loadImage(copy ?? src);
     const pixels = samplePixels(img);
-    if (placeholder && meanDifference(pixels, placeholder) < DEFAULT_ICON_THRESHOLD) return null;
+    const missing = await placeholder?.();
+    if (missing && meanDifference(pixels, missing) < DEFAULT_ICON_THRESHOLD) {
+      if (key) void rememberAnalysis(key, null);
+      return null;
+    }
     const size = vector ? VECTOR_SIZE : measureResolution(img);
-    return {src, size, source, vector, ...analyzePixels(pixels, SAMPLE_SIZE, SAMPLE_SIZE), layout: layoutOf(img)};
+    const analysis: IconAnalysis = {size, ...analyzePixels(pixels, SAMPLE_SIZE, SAMPLE_SIZE), layout: layoutOf(img)};
+    if (key && missing !== null) void rememberAnalysis(key, analysis);
+    return {src, source, vector, ...analysis};
   } catch {
     return null;
+  } finally {
+    if (copy) URL.revokeObjectURL(copy);
   }
 }
 
@@ -112,15 +132,20 @@ function getBrowserPlaceholder(): Promise<Uint8ClampedArray | null> {
 
 // A plain promise cache: the interface doesn't depend on it, no reactivity needed
 // eslint-disable-next-line svelte/prefer-svelte-reactivity
-const externalPlaceholders = new Map<string, Promise<Uint8ClampedArray | null>>();
+const externalPlaceholders = new Map<string, Promise<Uint8ClampedArray | null | undefined>>();
 
-function getExternalPlaceholder(logoUrl: string): Promise<Uint8ClampedArray | null> {
-  let placeholder = externalPlaceholders.get(logoUrl);
+function getExternalPlaceholder(
+  logoUrl: string,
+  dark: boolean,
+  themed: (blob: Blob) => Promise<Blob>,
+): Promise<Uint8ClampedArray | null | undefined> {
+  const key = `${dark ? 'dark' : 'light'} ${logoUrl}`;
+  let placeholder = externalPlaceholders.get(key);
   if (!placeholder) {
-    placeholder = fetchImageBlob(logoUrl)
+    placeholder = fetchImageBlob(logoUrl, true)
       .then(async (blob) => {
-        if (!blob) return null;
-        const url = URL.createObjectURL(blob);
+        if (!blob) return undefined;
+        const url = URL.createObjectURL(await themed(blob));
         try {
           return samplePixels(await loadImage(url));
         } finally {
@@ -128,7 +153,7 @@ function getExternalPlaceholder(logoUrl: string): Promise<Uint8ClampedArray | nu
         }
       })
       .catch(() => null);
-    externalPlaceholders.set(logoUrl, placeholder);
+    externalPlaceholders.set(key, placeholder);
   }
   return placeholder;
 }
@@ -139,8 +164,9 @@ function getExternalPlaceholder(logoUrl: string): Promise<Uint8ClampedArray | nu
  * The service's image as a Blob: this way its pixels can be read (to judge quality, take the colour),
  * and the largest version extracted from an .ico. The service must allow CORS, or site access is needed
  */
-async function fetchImageBlob(url: string): Promise<Blob | null> {
+async function fetchImageBlob(url: string, failWhenBusy = false): Promise<Blob | null> {
   const response = await fetch(url, {credentials: 'omit'});
+  if (failWhenBusy && (response.status === 408 || response.status === 429 || response.status >= 500)) throw new Error('The service is busy');
   if (!response.ok) return null;
   const buffer = await response.arrayBuffer();
   if (isIco(buffer)) {
@@ -152,7 +178,12 @@ async function fetchImageBlob(url: string): Promise<Blob | null> {
 }
 
 /** Icon from a third-party service; null — the service doesn't have it */
-async function loadExternalIcon(logoUrl: string, placeholderUrl: string | null): Promise<IconInfo | null> {
+async function loadExternalIcon(
+  logoUrl: string,
+  placeholderUrl: string | null,
+  dark: boolean,
+  themed: (blob: Blob) => Promise<Blob>,
+): Promise<IconInfo | null> {
   let blob: Blob | null;
   try {
     blob = await fetchImageBlob(logoUrl);
@@ -168,10 +199,11 @@ async function loadExternalIcon(logoUrl: string, placeholderUrl: string | null):
     }
   }
   if (!blob) return null;
+  blob = await themed(blob);
 
   const url = URL.createObjectURL(blob);
-  const placeholder = placeholderUrl ? await getExternalPlaceholder(placeholderUrl) : null;
-  const info = await analyze(url, 'external', {vector: blob.type.includes('svg'), placeholder});
+  const placeholder = placeholderUrl ? () => getExternalPlaceholder(placeholderUrl, dark, themed) : undefined;
+  const info = await analyze(url, 'external', {vector: blob.type.includes('svg'), blob, placeholder, service: `@${new URL(logoUrl).host}`});
   if (!info) URL.revokeObjectURL(url);
   return info;
 }
@@ -211,8 +243,14 @@ export class IconEntry {
     // 1. Site icon from the cache
     const useSiteIcons = isWeb && icons.siteIconsEnabled;
     let cached: CachedSiteIcon | undefined;
+    let storageSilent = false;
     if (useSiteIcons) {
-      cached = await idbGet<CachedSiteIcon>('icons', this.key).catch(() => undefined);
+      const answer = await Promise.race([
+        idbGetTogether<CachedSiteIcon>('icons', this.key).catch(() => undefined),
+        new Promise<'silent'>((resolve) => setTimeout(() => resolve('silent'), STORAGE_PATIENCE)),
+      ]);
+      if (answer === 'silent') storageSilent = true;
+      else cached = answer;
       if (cached?.blob) await this.#offerSiteIcon(cached.blob, isCurrent);
     }
 
@@ -222,7 +260,9 @@ export class IconEntry {
       const {logoDevToken} = settings.current;
       const logoUrl = buildLogoUrl(template, this.pageUrl, logoDevToken);
       const placeholderUrl = buildLogoUrl(template, UNKNOWN_SITE_URL, logoDevToken);
-      const info = logoUrl ? await loadExternalIcon(logoUrl, placeholderUrl) : null;
+      const {dark} = icons;
+      const themed = (blob: Blob) => this.#themed(blob, dark);
+      const info = logoUrl ? await loadExternalIcon(logoUrl, placeholderUrl, dark, themed) : null;
       if (!isCurrent()) return this.#discard(info);
       if (info) this.#setInfo(info);
     }
@@ -230,7 +270,7 @@ export class IconEntry {
     // 3. Browser cache
     if (!this.info) {
       const info = await analyze(getFaviconUrl(this.pageUrl, BROWSER_ICON_SIZE), 'browser', {
-        placeholder: await getBrowserPlaceholder(),
+        placeholder: getBrowserPlaceholder,
       });
       if (!isCurrent()) return;
       this.#setInfo(info);
@@ -238,7 +278,7 @@ export class IconEntry {
     this.loaded = true;
 
     // 4. Fresh site icon if the cache is stale
-    if (!useSiteIcons) return;
+    if (!useSiteIcons || storageSilent) return;
     if (cached && Date.now() - cached.fetchedAt < storedIconTtl(cached)) return;
 
     const answer = await queued(() => fetchSiteIcon(this.pageUrl));
@@ -279,7 +319,7 @@ export class IconEntry {
   async #offerSiteIcon(original: Blob, isCurrent: () => boolean, replace = false): Promise<void> {
     const blob = await this.#themed(original);
     const url = URL.createObjectURL(blob);
-    const info = await analyze(url, 'site', {vector: blob.type.includes('svg')});
+    const info = await analyze(url, 'site', {vector: blob.type.includes('svg'), blob});
     if (!isCurrent() || !info || (!replace && this.info && info.size < this.info.size)) {
       URL.revokeObjectURL(url);
       return;
@@ -289,12 +329,12 @@ export class IconEntry {
   }
 
   /** An SVG that switches colours with the theme is drawn for SpeedDial's theme — the same in every browser */
-  async #themed(blob: Blob): Promise<Blob> {
+  async #themed(blob: Blob, dark = icons.dark): Promise<Blob> {
     if (!blob.type.includes('svg')) return blob;
     const svg = await blob.text();
     if (!dependsOnColorScheme(svg)) return blob;
     this.schemeDependent = true;
-    return new Blob([fixSvgColorScheme(svg, icons.dark)], {type: 'image/svg+xml'});
+    return new Blob([fixSvgColorScheme(svg, dark)], {type: 'image/svg+xml'});
   }
 
   async requestCutout(): Promise<void> {
@@ -363,6 +403,7 @@ class IconsStore {
   }
 
   async start(settingsLoaded: Promise<unknown>): Promise<void> {
+    void loadAnalyses();
     // Icon sources depend on both settings and permissions: without them the first load would be wasted
     await Promise.all([settingsLoaded.catch(() => undefined), permissions.ready]);
     this.#resolveReady();
@@ -423,7 +464,7 @@ class IconsStore {
 
   /** Removes all icons loaded from sites */
   async clearSiteIcons(): Promise<void> {
-    await idbClear('icons');
+    await Promise.all([idbClear('icons'), forgetAnalyses()]);
     this.reloadAll();
   }
 

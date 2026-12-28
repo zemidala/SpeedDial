@@ -32,7 +32,7 @@
     {#if image.url}
       <!-- A picture chosen for the folder in the "Image" dialog -->
       <img class="tile__thumbnail" src={image.url} alt="">
-    {:else if settings.current.folderPreview}
+    {:else if image.loaded && settings.current.folderPreview}
       <span class="folder-preview" style:--preview-columns={columns} style:--preview-rows={rows} aria-hidden="true">
         {#each shown as item (item.id)}
           <PreviewCell {item}/>
@@ -41,7 +41,7 @@
           <span class="folder-preview__empty"></span>
         {/each}
       </span>
-    {:else}
+    {:else if image.loaded}
       <Icon name="folder" class="folder-tile__icon"/>
     {/if}
   {/snippet}

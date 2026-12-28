@@ -1,3 +1,4 @@
+import {STORAGE_PATIENCE} from '../iconAnalysis';
 import {idbKeys} from '../idb';
 import {cropImage, resizeImage, THUMBNAIL_HEIGHT, THUMBNAIL_WIDTH} from '../images';
 import {type CaptureItem, type CaptureOutcome, type CaptureProgress, onMessage, requestCaptureStatus, sendMessage} from '../messages';
@@ -12,6 +13,7 @@ import {
   deleteThumbnail,
   deleteThumbnailOf,
   getThumbnail,
+  getThumbnailTogether,
   saveThumbnail,
   saveThumbnailIf,
   type StoredThumbnail,
@@ -32,7 +34,11 @@ export class ThumbnailEntry {
 
   async load(): Promise<void> {
     const generation = ++this.#generation;
-    const stored = await getThumbnail(this.bookmarkId).catch(() => undefined);
+    const impatient = setTimeout(() => {
+      this.loaded = true;
+    }, STORAGE_PATIENCE);
+    const stored = await getThumbnailTogether(this.bookmarkId).catch(() => undefined);
+    clearTimeout(impatient);
     if (generation !== this.#generation) return;
 
     if (this.url) URL.revokeObjectURL(this.url);
