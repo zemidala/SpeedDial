@@ -679,6 +679,14 @@ export const en = {
     // The newest release first; each release lists what users will notice
     releases: [
       {
+        release: '2.3.1',
+        changes: [
+          'The tile under an icon takes the logo’s main colour, and tiles of black and white logos no longer turn grey',
+          '“By the logo” style: in the dark theme, light grey parts of a logo no longer disappear along with its white background',
+          'Small design fixes',
+        ],
+      },
+      {
         release: '2.3.0',
         changes: [
           'A new tab shows icons and thumbnails sooner',
