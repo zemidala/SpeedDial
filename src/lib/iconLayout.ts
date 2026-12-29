@@ -1,7 +1,7 @@
 // How a site icon fills a tile in the "by the logo" style: what the icon is (a shape with a one-colour edge, a shape
 // with a busy background, a logo on transparency, a photo) and where its drawing is. Pure pixel analysis, tested
 // on its own; SiteIcon draws by the result
-import {apcaContrast} from './color';
+import {apcaContrast, dominantColor} from './color';
 
 /**
  * seamless — a square filled to its edges, with a one-colour edge and a drawing inside: the tile takes the edge
@@ -90,6 +90,16 @@ const BACKGROUND_DISTANCE = 96;
 const BACKGROUND_NOISE = 8;
 /** Edge lighter than this (relative luminance) is "light": white, but also pale blue like Reddit's — a glare among dark tiles */
 const LIGHT_EDGE = 0.6;
+
+const LOGO_COLOR_SHARE = 0.15;
+const DETAIL_MIN_PIXELS = 0.001;
+const DETAIL_MAX_PIXELS = 0.3;
+const DETAIL_FLAT_SHARE = 0.5;
+const DETAIL_SHARP_SHARE = 0.5;
+const DETAIL_RIM_SHARE = 0.25;
+const DETAIL_STEP = 0.35;
+const DETAIL_SPREAD = 6;
+const SAME_COLOR = 4;
 
 type Rgb = [number, number, number];
 
@@ -192,16 +202,11 @@ export function analyzeLayout(data: Uint8ClampedArray, size: number): IconLayout
   else if (shape && !(edgeShare >= SILHOUETTE_EDGE_SHARE && !hasDrawing)) kind = 'app';
   else kind = 'logo';
 
-  // A logo's plate: a shade of its saturated colour (grey if it has none), pale or dark — whichever its pixels
+  // A logo's plate: a shade of its main colour (grey if it has none), pale or dark — whichever its pixels
   // stand out on more; the theme's own plate wins once it's enough
-  const saturated = logo.filter(([r, g, b]) => {
-    const max = Math.max(r, g, b);
-    return max > 40 && (max - Math.min(r, g, b)) / max > 0.25;
-  });
-  const tinted = saturated.length > logo.length * 0.15;
-  const hue: Rgb = tinted
-    ? [0, 1, 2].map((i) => Math.round(saturated.reduce((sum, p) => sum + p[i], 0) / saturated.length)) as Rgb
-    : [128, 128, 128];
+  const own = dominantColor(logo, LOGO_COLOR_SHARE);
+  const tinted = own !== null;
+  const hue: Rgb = own ?? [128, 128, 128];
   const plates: Record<Plate, Rgb> = {light: mix(hue, [255, 255, 255], 0.88), dark: mix(hue, [18, 20, 24], 0.86)};
   const sample = logo.filter((_, i) => i % 3 === 0);
   const score = (plate: Rgb) => median(sample.map((p) => Math.abs(apcaContrast(p, plate))));
@@ -230,22 +235,116 @@ export function analyzeLayout(data: Uint8ClampedArray, size: number): IconLayout
   };
 }
 
+interface FlatDetail {
+  color: Rgb;
+  level: number;
+}
+
+function flatDetails(
+  candidates: Uint8Array, away: Float32Array, width: number, height: number, reach: number, colorAt: (i: number) => Rgb,
+): {of: Uint16Array; list: FlatDetail[]} {
+  const count = width * height;
+  const of = new Uint16Array(count);
+  const list: FlatDetail[] = [];
+  const parts = new Int32Array(count);
+  const soft = (i: number) => candidates[i] === 1 && away[i] > EDGE_DISTANCE;
+  let id = 0;
+  for (let start = 0; start < count; start++) {
+    if (parts[start] || !soft(start)) continue;
+    const part = [start];
+    parts[start] = ++id;
+    const border: Array<{i: number; outside: number}> = [];
+    let rim = 0;
+    for (let head = 0; head < part.length; head++) {
+      const i = part[head];
+      const x = i % width;
+      let outside = Infinity;
+      let touches = false;
+      for (const next of [x > 0 ? i - 1 : -1, x < width - 1 ? i + 1 : -1, i - width, i + width]) {
+        if (next < 0 || next >= count) continue;
+        if (soft(next)) {
+          if (!parts[next]) {
+            parts[next] = id;
+            part.push(next);
+          }
+        } else if (candidates[next]) {
+          outside = Math.min(outside, away[next]);
+        } else {
+          touches = true;
+        }
+      }
+      if (touches) rim++;
+      if (outside !== Infinity) border.push({i, outside});
+    }
+    if (part.length < Math.max(4, count * DETAIL_MIN_PIXELS) || part.length > count * DETAIL_MAX_PIXELS || rim > part.length * DETAIL_RIM_SHARE) continue;
+
+    const levels = new Uint32Array(Math.ceil(BACKGROUND_DISTANCE) + DETAIL_SPREAD + 1);
+    for (const i of part) levels[Math.floor(away[i])]++;
+    let flat = 0;
+    let from = 0;
+    for (let low = 0; low + DETAIL_SPREAD < levels.length; low++) {
+      let sum = 0;
+      for (let k = 0; k < DETAIL_SPREAD; k++) sum += levels[low + k];
+      if (sum > flat) {
+        flat = sum;
+        from = low;
+      }
+    }
+    if (flat < part.length * DETAIL_FLAT_SHARE) continue;
+
+    const body = part.filter((i) => away[i] >= from && away[i] < from + DETAIL_SPREAD);
+    const level = body.reduce((sum, i) => sum + away[i], 0) / body.length;
+    if (level <= DRAWING_DISTANCE) continue;
+    const sharp = border.filter(({i, outside}) => {
+      const x = i % width;
+      const y = (i - x) / width;
+      for (let ny = Math.max(0, y - reach + 1); ny < Math.min(height, y + reach); ny++) {
+        for (let nx = Math.max(0, x - reach + 1); nx < Math.min(width, x + reach); nx++) {
+          const n = ny * width + nx;
+          if (parts[n] === id && away[n] - outside >= level * DETAIL_STEP) return true;
+        }
+      }
+      return false;
+    }).length;
+    if (sharp < border.length * DETAIL_SHARP_SHARE || list.length >= 65535) continue;
+
+    const color = [0, 1, 2].map((c) => Math.round(body.reduce((sum, i) => sum + colorAt(i)[c], 0) / body.length)) as Rgb;
+    list.push({color, level});
+    for (const i of part) of[i] = list.length;
+  }
+  return {of, list};
+}
+
 /**
  * Cuts a seamless icon's background out (in place): the edge-coloured area joined to the image's edge or to
  * transparency becomes transparent, and its soft border turns into partial transparency of the drawing's colour —
  * as if the drawing had been painted on nothing (colour to alpha), so no light fringe is left on a dark tile.
  * Light parts inside the drawing aren't joined to the edge and stay
  */
-export function cutOutBackground(data: Uint8ClampedArray, width: number, height: number, edgeColor: string): void {
+export function cutOutBackground(
+  data: Uint8ClampedArray, width: number, height: number, edgeColor: string, enlarged = 1,
+): void {
   const edge = [1, 3, 5].map((i) => parseInt(edgeColor.slice(i, i + 2), 16)) as Rgb;
   const count = width * height;
-  const background = new Uint8Array(count);
+  const source = data.slice();
+  const colorAt = (i: number): Rgb => [source[i * 4], source[i * 4 + 1], source[i * 4 + 2]];
+  const away = new Float32Array(count);
+  const edgeR = edge[0];
+  const edgeG = edge[1];
+  const edgeB = edge[2];
+  for (let i = 0, o = 0; i < count; i++, o += 4) {
+    if (source[o + 3] <= VISIBLE_ALPHA) continue;
+    const r = source[o] - edgeR;
+    const g = source[o + 1] - edgeG;
+    const b = source[o + 2] - edgeB;
+    away[i] = Math.sqrt(r * r + g * g + b * b);
+  }
+
+  const candidates = new Uint8Array(count);
   const queue: number[] = [];
-  const near = (i: number) => data[i * 4 + 3] <= VISIBLE_ALPHA
-    || distance([data[i * 4], data[i * 4 + 1], data[i * 4 + 2]], edge) <= BACKGROUND_DISTANCE;
   const visit = (i: number) => {
-    if (background[i] || !near(i)) return;
-    background[i] = 1;
+    if (candidates[i] || away[i] > BACKGROUND_DISTANCE) return;
+    candidates[i] = 1;
     queue.push(i);
   };
   for (let x = 0; x < width; x++) {
@@ -265,6 +364,33 @@ export function cutOutBackground(data: Uint8ClampedArray, width: number, height:
     if (i < count - width) visit(i + width);
   }
 
+  const reach = Math.max(1, Math.round(enlarged));
+  const details = flatDetails(candidates, away, width, height, reach, colorAt);
+  const background = candidates.slice();
+  if (details.list.length > 0) for (let i = 0; i < count; i++) if (details.of[i]) background[i] = 0;
+
+  const around = (i: number, radius: number, check: (n: number) => boolean): boolean => {
+    const x = i % width;
+    const y = (i - x) / width;
+    for (let ny = Math.max(0, y - radius); ny <= Math.min(height - 1, y + radius); ny++) {
+      for (let nx = Math.max(0, x - radius); nx <= Math.min(width - 1, x + radius); nx++) {
+        if (check(ny * width + nx)) return true;
+      }
+    }
+    return false;
+  };
+  const isSolid = (i: number): boolean => {
+    const [red, green, blue] = colorAt(i);
+    const differs = (n: number) => {
+      if (background[n]) return true;
+      const r = source[n * 4] - red;
+      const g = source[n * 4 + 1] - green;
+      const b = source[n * 4 + 2] - blue;
+      return r * r + g * g + b * b > SAME_COLOR * SAME_COLOR;
+    };
+    return around(i, 1, (n) => !differs(n) && !around(n, 1, differs));
+  };
+
   // The anti-aliased border of the drawing lies just outside the background — a pixel's ring around it is cut too:
   // the drawing's own colour stays opaque there, a half-tone becomes half-transparent
   const cut = background.slice();
@@ -282,8 +408,16 @@ export function cutOutBackground(data: Uint8ClampedArray, width: number, height:
   }
 
   for (let i = 0; i < count; i++) {
-    if (!cut[i]) continue;
     const o = i * 4;
+    if (details.of[i]) {
+      const detail = details.list[details.of[i] - 1];
+      const share = away[i] / detail.level;
+      if (share >= 0.95 || !around(i, reach, (n) => background[n] === 1)) continue;
+      for (let c = 0; c < 3; c++) data[o + c] = detail.color[c];
+      data[o + 3] = Math.round(source[o + 3] * share);
+      continue;
+    }
+    if (!cut[i]) continue;
     // How much of each channel is the drawing's: the most any channel moved off the edge colour towards 0 or 255
     let alpha = 0;
     for (let c = 0; c < 3; c++) {
@@ -292,6 +426,7 @@ export function cutOutBackground(data: Uint8ClampedArray, width: number, height:
       const room = value > edge[c] ? 255 - edge[c] : edge[c];
       if (shift > BACKGROUND_NOISE && room > 0) alpha = Math.max(alpha, shift / room);
     }
+    if (alpha < 1 && !background[i] && source[o + 3] > OPAQUE_ALPHA && isSolid(i)) continue;
     if (alpha < 0.02) {
       data[o + 3] = 0;
       continue;

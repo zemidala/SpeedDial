@@ -29,7 +29,7 @@ describe('betterInverted', () => {
 describe('analyzePixels', () => {
   it('finds the colour of a solid icon and treats it as full size', () => {
     const result = analyzePixels(image(8, () => [220, 30, 40, 255]), 8, 8);
-    expect(result).toEqual({color: '#dc1e28', edgeColor: '#dc1e28', fullBleed: true, darkMonochrome: false, lightMonochrome: false});
+    expect(result).toEqual({color: '#dc1e28', edgeColor: '#dc1e28', fullBleed: true, darkMonochrome: false, lightMonochrome: false, tinted: true});
   });
 
   it('takes the logo colour, not the white background; the edge colour is the background', () => {
@@ -40,7 +40,7 @@ describe('analyzePixels', () => {
 
   it('transparent corners — an icon without its own background', () => {
     const data = image(8, (x, y) => (x >= 2 && x < 6 && y >= 2 && y < 6 ? [0, 150, 0, 255] : [0, 0, 0, 0]));
-    expect(analyzePixels(data, 8, 8)).toEqual({color: '#009600', edgeColor: null, fullBleed: false, darkMonochrome: false, lightMonochrome: false});
+    expect(analyzePixels(data, 8, 8)).toEqual({color: '#009600', edgeColor: null, fullBleed: false, darkMonochrome: false, lightMonochrome: false, tinted: true});
   });
 
   it('a white or pale grey logo on transparency is light monochrome', () => {
@@ -81,6 +81,89 @@ describe('analyzePixels', () => {
     expect(analyzePixels(image(8, () => [30, 30, 30, 255]), 8, 8).darkMonochrome).toBe(false);
     const navy = image(8, (x) => (x < 4 ? [10, 20, 90, 255] : [0, 0, 0, 0]));
     expect(analyzePixels(navy, 8, 8).darkMonochrome).toBe(false);
+  });
+
+  const inside = (x: number, y: number) => x >= 6 && x < 26 && y >= 6 && y < 26 && (x + y) % 3 !== 0;
+
+  it('a stray coloured pixel doesn\'t give a black icon its colour', () => {
+    const square = image(32, (x, y) => (x === 16 && y === 16 ? [255, 0, 0, 255] : [0, 0, 0, 255]));
+    expect(analyzePixels(square, 32, 32)).toMatchObject({color: '#000000', tinted: false});
+  });
+
+  it('one red pixel of a tiny black drawing isn\'t its colour either', () => {
+    const drawing = image(32, (x, y) => (y !== 16 || x >= 20 ? [0, 0, 0, 0] : x === 3 ? [255, 0, 0, 255] : [0, 0, 0, 255]));
+    expect(analyzePixels(drawing, 32, 32)).toMatchObject({color: '#000000', tinted: false});
+  });
+
+  it('red next to orange: one of the two, not a colour in between', () => {
+    const logo = image(10, (x, y) => (y * 10 + x < 31 ? [255, 0, 0, 255] : y * 10 + x < 61 ? [255, 125, 0, 255] : [0, 0, 255, 255]));
+    expect(['#ff0000', '#ff7d00', '#0000ff']).toContain(analyzePixels(logo, 10, 10).color);
+  });
+
+  it('black, white and grey logos have no colour of their own, even with a cold or warm shade', () => {
+    for (const shade of [[0, 0, 0], [255, 255, 255], [128, 128, 128], [36, 41, 47], [41, 48, 60], [48, 40, 40]]) {
+      const logo = image(32, (x, y) => (inside(x, y) ? [shade[0], shade[1], shade[2], 255] : [0, 0, 0, 0]));
+      expect(analyzePixels(logo, 32, 32).tinted, String(shade)).toBe(false);
+    }
+  });
+
+  it('a small coloured part of a black logo is its colour (Amazon\'s smile)', () => {
+    const logo = image(32, (x, y) => (!inside(x, y) ? [0, 0, 0, 0] : y >= 23 ? [255, 153, 0, 255] : [20, 20, 20, 255]));
+    expect(analyzePixels(logo, 32, 32)).toMatchObject({color: '#ff9900', tinted: true});
+  });
+
+  it('a stray red pixel of a white 16×16 icon, enlarged to four, isn\'t its colour', () => {
+    const white = image(32, (x, y) => (x >= 16 && x < 18 && y >= 16 && y < 18 ? [255, 0, 0, 255] : [255, 255, 255, 255]));
+    expect(analyzePixels(white, 32, 32).tinted).toBe(false);
+  });
+
+  it('a small red mark on a white icon is its colour; a dark accent of a black logo isn\'t', () => {
+    const mark = image(32, (x, y) => (x >= 12 && x < 19 && y >= 12 && y < 19 ? [220, 30, 30, 255] : [255, 255, 255, 255]));
+    expect(analyzePixels(mark, 32, 32)).toMatchObject({color: '#dc1e1e', tinted: true});
+    const accent = image(32, (x, y) => (y < 4 || y >= 28 ? [0, 0, 0, 0] : y < 6 && x < 28 ? [140, 0, 0, 255] : [0, 0, 0, 255]));
+    expect(analyzePixels(accent, 32, 32)).toMatchObject({color: '#000000', darkMonochrome: true, tinted: false});
+  });
+
+  it('shades of one colour count together: a blue gradient outweighs a smaller flat red', () => {
+    const logo = image(32, (x, y) => (
+      !inside(x, y) ? [0, 0, 0, 0] : x < 20 ? [20 + y * 2, 60 + y * 4, 180 + y * 2, 255] : [220, 30, 30, 255]
+    ));
+    const [r, , b] = parseHex(analyzePixels(logo, 32, 32).color!)!;
+    expect(b).toBeGreaterThan(r + 60);
+  });
+
+  it('reds on both sides of the hue circle\'s start are one colour', () => {
+    const logo = image(32, (x, y) => (
+      !inside(x, y) ? [0, 0, 0, 0] : x < 12 ? [220, 30, 45, 255] : x < 18 ? [220, 45, 30, 255] : [30, 90, 220, 255]
+    ));
+    const more = image(32, (x, y) => (
+      !inside(x, y) ? [0, 0, 0, 0] : x < 13 ? [220, 30, 45, 255] : x < 20 ? [220, 45, 30, 255] : [30, 90, 220, 255]
+    ));
+    expect(parseHex(analyzePixels(logo, 32, 32).color!)![0]).toBeGreaterThan(200);
+    expect(parseHex(analyzePixels(more, 32, 32).color!)![0]).toBeGreaterThan(200);
+  });
+
+  it('a many-coloured logo gets one of its own colours, not a mix of two (Microsoft, eBay, Slack)', () => {
+    const logos: Rgba[][] = [
+      [[242, 80, 34, 255], [127, 186, 0, 255], [0, 164, 239, 255], [255, 185, 0, 255]],
+      [[229, 50, 56, 255], [0, 100, 210, 255], [245, 175, 2, 255], [134, 184, 23, 255]],
+      [[224, 30, 90, 255], [54, 197, 240, 255], [46, 182, 125, 255], [236, 178, 46, 255]],
+    ];
+    for (const colors of logos) {
+      const logo = image(32, (x, y) => colors[(x < 16 ? 0 : 1) + (y < 16 ? 0 : 2)]);
+      const [r, g, b] = parseHex(analyzePixels(logo, 32, 32).color!)!;
+      const nearest = Math.min(...colors.map((color) => Math.hypot(color[0] - r, color[1] - g, color[2] - b)));
+      expect(nearest, String(colors[0])).toBeLessThan(4);
+    }
+  });
+
+  it('yellow gives way to an equal colour: its shades look dirty on a tile (Python)', () => {
+    const python = image(32, (x, y) => (!inside(x, y) ? [0, 0, 0, 0] : y < 16 ? [55, 118, 171, 255] : [255, 222, 87, 255]));
+    expect(analyzePixels(python, 32, 32).color).toBe('#3776ab');
+    const orange = image(32, (x, y) => (!inside(x, y) ? [0, 0, 0, 0] : y < 16 ? [0, 0, 255, 255] : [255, 150, 0, 255]));
+    expect(analyzePixels(orange, 32, 32).color).toBe('#0000ff');
+    const mostlyYellow = image(32, (x, y) => (!inside(x, y) ? [0, 0, 0, 0] : y < 10 ? [55, 118, 171, 255] : [255, 222, 87, 255]));
+    expect(analyzePixels(mostlyYellow, 32, 32).color).toBe('#ffde57');
   });
 
   it('fully transparent image — no colour', () => {

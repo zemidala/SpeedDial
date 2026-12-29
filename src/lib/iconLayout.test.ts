@@ -99,6 +99,21 @@ describe('analyzeLayout', () => {
     expect(layout.tinted).toBe(false);
   });
 
+  it('a dark logo with a cold shade has no colour of its own either', () => {
+    const layout = analyzeLayout(image((x, y) => (inSquare(x, y, 14, 50) && (x + y) % 3 !== 0 ? [28, 32, 48, 255] : CLEAR)), SIZE)!;
+    expect(layout.kind).toBe('logo');
+    expect(layout.tinted).toBe(false);
+  });
+
+  it('a two-colour logo: its plates are shades of the main colour, not of a muddy mix', () => {
+    const layout = analyzeLayout(image((x, y) => (
+      !inSquare(x, y, 14, 50) || (x + y) % 3 === 0 ? CLEAR : x < 36 ? [220, 30, 30, 255] : [30, 170, 60, 255]
+    )), SIZE)!;
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(layout.plates.light.slice(i, i + 2), 16));
+    expect(r - g).toBeGreaterThan(15);
+    expect(Math.abs(g - b)).toBeLessThan(5);
+  });
+
   it('a small logo with wide margins: the visible part is found, the margins aren\'t', () => {
     const layout = analyzeLayout(image((x, y) => (inSquare(x, y, 20, 44) && (x * y) % 7 !== 0 ? [30, 160, 90, 255] : CLEAR)), SIZE)!;
     expect(layout.kind).toBe('logo');
@@ -159,6 +174,129 @@ describe('cutOutBackground', () => {
     cutOutBackground(data, SIZE, SIZE, '#fefefe');
     expect(pixel(data, 32, 3)[3]).toBe(0);
     expect(pixel(data, 32, 32)).toEqual([0, 119, 255, 255]);
+  });
+
+  for (const grey of [170, 200, 220, 228]) {
+    it(`a flat light grey ${grey} detail stays, joined to the background or not`, () => {
+      const data = image((x, y) => (
+        y >= 50 && y < 53 ? [grey, grey, grey, 255]
+          : inSquare(x, y, 16, 44) ? (inSquare(x, y, 24, 36) ? [200, 30, 30, 255] : [grey, grey, grey, 255])
+            : [255, 255, 255, 255]
+      ));
+      cutOutBackground(data, SIZE, SIZE, '#ffffff');
+      expect(pixel(data, 5, 5)[3]).toBe(0);
+      expect(pixel(data, 20, 20)).toEqual([grey, grey, grey, 255]);
+      expect(pixel(data, 16, 30)).toEqual([grey, grey, grey, 255]);
+      expect(pixel(data, 10, 50)).toEqual([grey, grey, grey, 255]);
+      expect(pixel(data, 10, 51)).toEqual([grey, grey, grey, 255]);
+    });
+  }
+
+  it('the soft border of a light grey detail turns transparent, not dark', () => {
+    const data = image((x) => (x < 16 || x > 32 ? [255, 255, 255, 255] : x < 32 ? [200, 200, 200, 255] : [228, 228, 228, 255]));
+    cutOutBackground(data, SIZE, SIZE, '#ffffff');
+    const [r, , , a] = pixel(data, 32, 10);
+    expect(Math.abs(r - 200)).toBeLessThanOrEqual(3);
+    expect(a).toBeGreaterThan(110);
+    expect(a).toBeLessThan(145);
+  });
+
+  it('a soft shadow around the drawing isn\'t a detail: no light halo is left', () => {
+    const data = image((x, y) => {
+      const r = Math.hypot(x - 31.5, y - 31.5);
+      const shade = Math.round(255 - Math.max(0, 1 - (r - 12) / 14) * 50);
+      return r < 12 ? [0, 119, 255, 255] : [shade, shade, shade, 255];
+    });
+    cutOutBackground(data, SIZE, SIZE, '#ffffff');
+    for (let x = 46; x < 60; x++) {
+      const [r, , , a] = pixel(data, x, 32);
+      expect((r * a) / 255, `x ${x}`).toBeLessThan(10);
+    }
+  });
+
+  it('a stepped shadow of a few close greys isn\'t a detail', () => {
+    const greys = [220, 223, 226, 229, 232, 235, 238, 241, 249];
+    const data = image((x, y) => {
+      const out = Math.max(20 - Math.min(x, y), Math.max(x, y) - 43);
+      const grey = greys[out - 1] ?? 255;
+      return out <= 0 ? [0, 119, 255, 255] : [grey, grey, grey, 255];
+    });
+    cutOutBackground(data, SIZE, SIZE, '#ffffff');
+    for (let x = 44; x < 56; x++) {
+      const [r, , , a] = pixel(data, x, 32);
+      expect((r * a) / 255, `x ${x}`).toBeLessThan(10);
+    }
+  });
+
+  it('an even one-pixel soft rim around a drawing isn\'t a detail', () => {
+    const data = image((x, y) => (inSquare(x, y, 16, 48) ? [0, 119, 255, 255] : inSquare(x, y, 15, 49) ? [204, 228, 255, 255] : [255, 255, 255, 255]));
+    cutOutBackground(data, SIZE, SIZE, '#ffffff');
+    expect(pixel(data, 15, 30)[0]).toBeLessThanOrEqual(2);
+    expect(pixel(data, 15, 30)[3]).toBeLessThan(60);
+  });
+
+  it('a pale soft rim two pixels wide isn\'t a detail either', () => {
+    const data = image((x, y) => (
+      inSquare(x, y, 16, 48) ? [0, 119, 255, 255]
+        : inSquare(x, y, 15, 49) ? [204, 228, 255, 255] : inSquare(x, y, 14, 50) ? [217, 235, 255, 255] : [255, 255, 255, 255]
+    ));
+    cutOutBackground(data, SIZE, SIZE, '#ffffff');
+    expect(pixel(data, 15, 30)[3]).toBeLessThan(60);
+    expect(pixel(data, 14, 30)[3]).toBeLessThan(60);
+  });
+
+  it('a pale panel behind the drawing goes with the background: it would glare on a dark tile', () => {
+    for (const grey of [235, 225]) {
+      const data = image((x, y) => (
+        inSquare(x, y, 22, 42) ? [0, 119, 255, 255] : inSquare(x, y, 6, 58) ? [grey, grey, grey, 255] : [255, 255, 255, 255]
+      ));
+      cutOutBackground(data, SIZE, SIZE, '#ffffff');
+      expect(pixel(data, 12, 12)[3], String(grey)).toBeLessThan(40);
+      expect(pixel(data, 32, 32)).toEqual([0, 119, 255, 255]);
+    }
+  });
+
+  it('a thin line keeps its own colour next to another one', () => {
+    const yellow = [255, 210, 0, 255];
+    const outlined = image((x, y) => (inSquare(x, y, 17, 47) ? [0, 0, 0, 255] : inSquare(x, y, 16, 48) ? [255, 210, 0, 255] : [255, 255, 255, 255]));
+    cutOutBackground(outlined, SIZE, SIZE, '#ffffff');
+    expect(pixel(outlined, 16, 30)).toEqual(yellow);
+    expect(pixel(outlined, 16, 16)).toEqual(yellow);
+    const apart = image((x) => (x === 20 ? [255, 210, 0, 255] : x >= 22 && x < 50 ? [0, 119, 255, 255] : [255, 255, 255, 255]));
+    cutOutBackground(apart, SIZE, SIZE, '#ffffff');
+    expect(pixel(apart, 20, 30)).toEqual(yellow);
+  });
+
+  it('the white inside a thin light grey frame goes, the frame stays', () => {
+    const data = image((x, y) => (
+      inSquare(x, y, 28, 36) ? [200, 30, 30, 255]
+        : inSquare(x, y, 10, 54) && !inSquare(x, y, 11, 53) ? [210, 210, 210, 255] : [255, 255, 255, 255]
+    ));
+    cutOutBackground(data, SIZE, SIZE, '#ffffff');
+    expect(pixel(data, 20, 20)[3]).toBe(0);
+    expect(pixel(data, 10, 30)).toEqual([210, 210, 210, 255]);
+  });
+
+  it('a soft border two pixels wide leaves no light fringe', () => {
+    const data = image((x) => (x < 31 ? [0, 119, 255, 255] : x < 33 ? [128, 187, 255, 255] : [255, 255, 255, 255]));
+    cutOutBackground(data, SIZE, SIZE, '#ffffff');
+    const [r, , , a] = pixel(data, 32, 10);
+    expect(r).toBeLessThanOrEqual(2);
+    expect(a).toBeLessThan(145);
+  });
+
+  it('a light grey detail of an enlarged icon stays: its border is spread over several pixels', () => {
+    const data = image((x) => {
+      if (x < 18) return [255, 255, 255, 255];
+      const grey = Math.round(200 + 55 * Math.min(1, Math.max(0, (x - 30) / 4)));
+      return [grey, grey, grey, 255];
+    });
+    cutOutBackground(data, SIZE, SIZE, '#ffffff', 4);
+    expect(pixel(data, 20, 20)).toEqual([200, 200, 200, 255]);
+    const [r, , , a] = pixel(data, 32, 20);
+    expect(Math.abs(r - 200)).toBeLessThanOrEqual(3);
+    expect(a).toBeLessThan(160);
+    expect(pixel(data, 40, 20)[3]).toBe(0);
   });
 
   it('a soft border becomes the drawing colour, partly transparent — no light fringe', () => {

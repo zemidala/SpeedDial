@@ -3,6 +3,7 @@
 export interface PixelAnalysis {
   /** Main colour of the image (#rrggbb), or null if there are no opaque pixels */
   color: string | null;
+  tinted: boolean;
   /** Average colour of the edges; null if the edges are transparent. Used to fill around the icon seamlessly */
   edgeColor: string | null;
   /** Opaque corners — the icon has its own background and can be stretched over the whole plate */
@@ -93,55 +94,85 @@ export function hsvToHex({h, s, v}: Hsv): string {
   return toHex(channel(5), channel(3), channel(1));
 }
 
+type Rgb = [number, number, number];
+
+const MIN_CHROMA = 32;
+const MIN_SATURATION = 0.2;
+const MIN_COLOR_SHARE = 0.05;
+const MIN_COLOR_PIXELS = 4;
+const MIN_SHARE_WITH_WHITE = 0.01;
+const HUE_BINS = 36;
+const YELLOW_FROM = 3;
+const YELLOW_TO = 7;
+const YELLOW_WEIGHT = 0.6;
+
+const averageColor = (pixels: Rgb[]) =>
+  [0, 1, 2].map((i) => pixels.reduce((sum, pixel) => sum + pixel[i], 0) / pixels.length) as Rgb;
+
+function isColored([r, g, b]: Rgb): boolean {
+  const max = Math.max(r, g, b);
+  const chroma = max - Math.min(r, g, b);
+  return chroma >= MIN_CHROMA && chroma / max >= MIN_SATURATION;
+}
+
+export function dominantColor(pixels: Rgb[], minShare: number, minPixels = MIN_COLOR_PIXELS): Rgb | null {
+  const bins = Array.from({length: HUE_BINS}, () => ({weight: 0, r: 0, g: 0, b: 0}));
+  let colored = 0;
+  for (const pixel of pixels) {
+    if (!isColored(pixel)) continue;
+    const [r, g, b] = pixel;
+    const max = Math.max(r, g, b);
+    const chroma = max - Math.min(r, g, b);
+    colored++;
+    const sector = max === r ? (g - b) / chroma : max === g ? (b - r) / chroma + 2 : (r - g) / chroma + 4;
+    const bin = bins[Math.floor((((sector + 6) % 6) / 6) * HUE_BINS) % HUE_BINS];
+    const weight = 1 + (chroma / max) * 2;
+    bin.weight += weight;
+    bin.r += r * weight;
+    bin.g += g * weight;
+    bin.b += b * weight;
+  }
+  if (colored < minPixels || colored < pixels.length * minShare) return null;
+
+  const near = (center: number) => [-1, 0, 1].map((offset) => bins[(center + offset + HUE_BINS) % HUE_BINS]);
+  const sum = (group: typeof bins, key: keyof (typeof bins)[number]) => group.reduce((total, bin) => total + bin[key], 0);
+  const strongest = (list: number[], weight: (i: number) => number) => list.reduce((best, i) => (weight(i) > weight(best) ? i : best));
+  const votes = bins.map((bin, i) => bin.weight * (i >= YELLOW_FROM && i <= YELLOW_TO ? YELLOW_WEIGHT : 1));
+  const hue = strongest(bins.map((_, i) => i), (i) => votes.at(i - 1)! + votes[i] + votes[(i + 1) % HUE_BINS]);
+  const peak = strongest([hue - 1, hue, hue + 1].map((i) => (i + HUE_BINS) % HUE_BINS), (i) => bins[i].weight);
+  const group = near(peak);
+  const weight = sum(group, 'weight');
+  return [sum(group, 'r') / weight, sum(group, 'g') / weight, sum(group, 'b') / weight];
+}
+
+function neutralColor(pixels: Rgb[]): Rgb | null {
+  if (pixels.length === 0) return null;
+  const plain = pixels.filter((pixel) => !isColored(pixel));
+  const grey = plain.filter((pixel) => Math.min(...pixel) <= 235 && Math.max(...pixel) >= 25);
+  if (grey.length >= pixels.length * MIN_COLOR_SHARE) return averageColor(grey);
+  return averageColor(plain.length > 0 ? plain : pixels);
+}
+
 /** Analyses RGBA pixels (as in ImageData.data) */
 export function analyzePixels(data: Uint8ClampedArray, width: number, height: number): PixelAnalysis {
-  // Group similar colours (4 bits per channel) and take the "heaviest" group.
-  // Saturated colours weigh more: for a logo the brand colour matters more than a white background.
-  const buckets = new Map<number, {weight: number; r: number; g: number; b: number; count: number}>();
-  const neutral = {r: 0, g: 0, b: 0, count: 0};
-
+  const pixels: Array<[number, number, number]> = [];
   for (let i = 0; i < data.length; i += 4) {
-    const [r, g, b, a] = [data[i], data[i + 1], data[i + 2], data[i + 3]];
-    if (a < 200) continue;
-
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    // Near-white and near-black pixels are counted separately — in case of a monochrome icon
-    if (min > 235 || max < 25) {
-      neutral.r += r;
-      neutral.g += g;
-      neutral.b += b;
-      neutral.count++;
-      continue;
-    }
-
-    const saturation = max === 0 ? 0 : (max - min) / max;
-    const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
-    const bucket = buckets.get(key) ?? {weight: 0, r: 0, g: 0, b: 0, count: 0};
-    bucket.weight += 1 + saturation * 2;
-    bucket.r += r;
-    bucket.g += g;
-    bucket.b += b;
-    bucket.count++;
-    buckets.set(key, bucket);
+    if (data[i + 3] >= 200) pixels.push([data[i], data[i + 1], data[i + 2]]);
   }
-
-  let best: {r: number; g: number; b: number; count: number} | null = null;
-  let bestWeight = 0;
-  for (const bucket of buckets.values()) {
-    if (bucket.weight > bestWeight) {
-      best = bucket;
-      bestWeight = bucket.weight;
-    }
-  }
-  best ??= neutral.count > 0 ? neutral : null;
-
-  const color = best ? toHex(best.r / best.count, best.g / best.count, best.b / best.count) : null;
+  const kind = monochromeKind(data);
+  const monochrome = kind.darkMonochrome || kind.lightMonochrome;
+  const own = monochrome ? null : dominantColor(
+    pixels.filter((pixel) => Math.min(...pixel) <= 235),
+    MIN_COLOR_SHARE,
+    Math.max(MIN_COLOR_PIXELS, pixels.length * MIN_SHARE_WITH_WHITE),
+  );
+  const color = own ?? neutralColor(pixels);
   return {
-    color,
+    color: color && toHex(...color),
+    tinted: own !== null,
     edgeColor: averageEdgeColor(data, width, height),
     fullBleed: hasOpaqueCorners(data, width, height),
-    ...monochromeKind(data),
+    ...kind,
   };
 }
 

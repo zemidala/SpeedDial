@@ -32,7 +32,7 @@
   const hasThumbnail = $derived(Boolean(thumbnail.url) && !broken && !iconOnly.get(bookmark.id));
   const showsIcon = $derived(!hasThumbnail && (thumbnail.loaded || Boolean(iconOnly.get(bookmark.id))));
   // "By the logo" paints the whole picture area itself — a tint would show only around the name
-  const tint = $derived(iconTint && showsIcon && iconStyle !== 'smart' ? icon.info?.color : null);
+  const tint = $derived(iconTint && showsIcon && iconStyle !== 'smart' && icon.info?.tinted ? icon.info.color : null);
 
   // No thumbnail: the picture the page declares for link previews stands in, if that's turned on. Not for a bookmark
   // switched to its icon or marked broken — the picture wouldn't be shown anyway

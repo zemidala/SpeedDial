@@ -24,6 +24,7 @@ export interface IconInfo {
   vector: boolean;
   /** Main colour of the icon; null if the pixels can't be read */
   color: string | null;
+  tinted: boolean;
   /** Colour of the icon's edges — for seamlessly filling the area around it */
   edgeColor: string | null;
   /** The icon has its own opaque background — it can be stretched over the whole plate */
@@ -193,7 +194,7 @@ async function loadExternalIcon(
     try {
       const img = await loadImage(logoUrl);
       const size = Math.min(img.naturalWidth, img.naturalHeight, BROWSER_ICON_SIZE);
-      return {src: logoUrl, size, source: 'external', vector: false, color: null, edgeColor: null, fullBleed: false, darkMonochrome: false, lightMonochrome: false, layout: null};
+      return {src: logoUrl, size, source: 'external', vector: false, color: null, tinted: false, edgeColor: null, fullBleed: false, darkMonochrome: false, lightMonochrome: false, layout: null};
     } catch {
       return null;
     }
@@ -351,7 +352,7 @@ export class IconEntry {
       const height = img.naturalHeight * scale;
       context.drawImage(img, (side - width) / 2, (side - height) / 2, width, height);
       const pixels = context.getImageData(0, 0, side, side);
-      cutOutBackground(pixels.data, side, side, info.layout.edgeColor);
+      cutOutBackground(pixels.data, side, side, info.layout.edgeColor, info.vector ? 1 : scale);
       context.putImageData(pixels, 0, 0);
       const url = URL.createObjectURL(await canvas.convertToBlob({type: 'image/png'}));
       if (this.info !== info) return URL.revokeObjectURL(url);

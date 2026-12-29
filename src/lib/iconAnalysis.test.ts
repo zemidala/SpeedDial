@@ -13,7 +13,7 @@ vi.mock('./idb', () => ({
 }));
 
 const analysis = (size: number): IconAnalysis => ({
-  size, color: null, edgeColor: null, fullBleed: false, darkMonochrome: false, lightMonochrome: false, layout: null,
+  size, color: null, tinted: false, edgeColor: null, fullBleed: false, darkMonochrome: false, lightMonochrome: false, layout: null,
 });
 
 async function newTab() {

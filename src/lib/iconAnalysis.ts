@@ -13,7 +13,7 @@ interface StoredAnalyses {
 }
 
 const FILE_KEY = 'icon-analysis';
-export const ANALYSIS_VERSION = 1;
+export const ANALYSIS_VERSION = 2;
 export const MAX_ANALYSES = 2000;
 const SAVE_DELAY = 300;
 
