@@ -270,15 +270,15 @@ test('background image from a link: checked before it\'s used', async ({context,
 });
 
 test('after an update to a new release the new tab tells what\'s new, once', async ({newtab}) => {
-  // What the service worker leaves after an update from 2.1.0 to this release
-  await newtab.evaluate(() => chrome.storage.local.set({whatsNewPending: '2.2.0'}));
+  // What the service worker leaves after an update from 2.2.0 to this release
+  await newtab.evaluate(() => chrome.storage.local.set({whatsNewPending: '2.3.0'}));
   await newtab.reload();
-  const notice = newtab.getByRole('status').filter({hasText: 'SpeedDial обновлён до версии 2.2.0'});
+  const notice = newtab.getByRole('status').filter({hasText: 'SpeedDial обновлён до версии 2.3.0'});
   await notice.getByRole('button', {name: 'Что нового'}).click();
 
   const dialog = newtab.getByRole('dialog', {name: 'Настройки'});
-  await expect(dialog.getByRole('heading', {name: 'Что нового в версии 2.2.0'})).toBeVisible();
-  await expect(dialog.getByText('Цвет можно выбрать мышью, из восьми готовых или по коду')).toBeVisible();
+  await expect(dialog.getByRole('heading', {name: 'Что нового в версии 2.3.0'})).toBeVisible();
+  await expect(dialog.getByText('Новая вкладка быстрее показывает значки и миниатюры')).toBeVisible();
 
   // Told once
   await newtab.reload();

@@ -679,6 +679,17 @@ export const en = {
     // The newest release first; each release lists what users will notice
     releases: [
       {
+        release: '2.3.0',
+        changes: [
+          'A new tab shows icons and thumbnails sooner',
+          'Sharper site icons: SpeedDial looks for a larger icon on the site and doesn’t stretch small ones',
+          'White and black logos, like GitHub’s, are easy to see in both the light and the dark theme',
+          'A blank screenshot no longer replaces a good thumbnail',
+          'The thumbnail refresh button leaves your own images alone, and the “Icon” dialog says where a picture is from and when it was made',
+          'Small design fixes',
+        ],
+      },
+      {
         release: '2.2.0',
         changes: [
           'Lists, check boxes, sliders, the colour picker and tooltips are SpeedDial’s own now, in the colours of your theme, instead of the browser’s grey ones',
