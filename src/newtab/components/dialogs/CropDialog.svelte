@@ -43,6 +43,10 @@
 
   const percent = (value: number, of: number) => `${(value / of) * 100}%`;
 
+  const canRound = CSS.supports('width', 'round(1%, 1px)');
+  const snapped = (value: number, of: number) => (canRound ? `round(${percent(value, of)}, 1px)` : percent(value, of));
+  const snappedSize = (start: number, size: number, of: number) => `calc(${snapped(start + size, of)} - ${snapped(start, of)})`;
+
   // Dragging: the frame itself moves, a corner resizes. Positions are counted from where the drag started,
   // in image pixels — the image is shown smaller than it is
   let stage: HTMLDivElement;
@@ -98,10 +102,10 @@
         {#if rect}
           <div
             class="crop__shade"
-            style:left={percent(rect.x, imageWidth)}
-            style:top={percent(rect.y, imageHeight)}
-            style:width={percent(rect.width, imageWidth)}
-            style:height={percent(rect.height, imageHeight)}
+            style:left={snapped(rect.x, imageWidth)}
+            style:top={snapped(rect.y, imageHeight)}
+            style:width={snappedSize(rect.x, rect.width, imageWidth)}
+            style:height={snappedSize(rect.y, rect.height, imageHeight)}
           ></div>
         {/if}
       </div>
@@ -109,10 +113,10 @@
         <button
           type="button"
           class="crop__frame"
-          style:left={percent(rect.x, imageWidth)}
-          style:top={percent(rect.y, imageHeight)}
-          style:width={percent(rect.width, imageWidth)}
-          style:height={percent(rect.height, imageHeight)}
+          style:left={snapped(rect.x, imageWidth)}
+          style:top={snapped(rect.y, imageHeight)}
+          style:width={snappedSize(rect.x, rect.width, imageWidth)}
+          style:height={snappedSize(rect.y, rect.height, imageHeight)}
           aria-label={t.crop.frame}
           aria-describedby={hintId}
           onpointerdown={onPointerDown}
@@ -171,6 +175,7 @@
   .crop__area {
     position: relative;
     justify-self: center;
+    width: calc-size(fit-content, round(down, size, 4px));
     max-width: 100%;
     user-select: none;
   }

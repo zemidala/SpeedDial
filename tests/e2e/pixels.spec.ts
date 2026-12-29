@@ -71,3 +71,37 @@ test('the settings window sits on whole pixels, its spacing and heights are mult
     }
   }
 });
+
+test('a notice keeps its text, button and cross on one line, on whole pixels', async ({newtab}) => {
+  for (const fontSize of ['xs', 'm', 'xl']) {
+    await newtab.evaluate((fontSize) => chrome.storage.sync.set({settings: {fontSize}}), fontSize);
+    for (const width of [1366, 801, 360]) {
+      await newtab.evaluate(() => chrome.storage.local.set({whatsNewPending: chrome.runtime.getManifest().version.split('.').slice(0, 3).join('.')}));
+      await newtab.setViewportSize({width, height: 700});
+      await newtab.reload();
+      const notice = newtab.locator('.notice');
+      await expect(notice.locator('.notice__action')).toBeVisible();
+      for (const long of [false, true]) {
+        if (long) await notice.locator('.notice__message').evaluate((el) => (el.textContent = 'A long message that takes several lines. '.repeat(5)));
+        const {middles, sides} = await notice.evaluate((el) => {
+          const middle = (box: DOMRect) => box.top + box.height / 2;
+          const text = (selector: string) => {
+            const range = document.createRange();
+            range.selectNodeContents(el.querySelector(selector)!);
+            return range.getClientRects()[0];
+          };
+          return {
+            middles: [text('.notice__message'), text('.notice__action'), el.querySelector('.notice__close svg')!.getBoundingClientRect()].map(middle),
+            sides: [el, ...el.querySelectorAll('button')].flatMap((item) => {
+              const box = item.getBoundingClientRect();
+              return [box.left, box.top, box.width, box.height];
+            }),
+          };
+        });
+        const where = `${fontSize}, ${width}, ${long ? 'long' : 'short'}`;
+        expect(Math.max(...middles) - Math.min(...middles), where).toBeLessThanOrEqual(0.5);
+        expect(sides.filter((side) => Math.abs(side - Math.round(side)) > 0.02), where).toEqual([]);
+      }
+    }
+  }
+});

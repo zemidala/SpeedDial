@@ -282,6 +282,7 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    min-height: 0;
     padding: 0 8px 0 12px;
     font-size: 0.8125rem;
   }
